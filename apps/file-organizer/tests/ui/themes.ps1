@@ -49,6 +49,7 @@ Import-Module (Join-Path $repo 'tools\uitest\FoundryDisplay.psm1') -Force
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Exe = (Resolve-Path $Exe).Path
 $factor = $ScalePercent / 100.0   # DIPs to physical pixels for -Width and -Height
+$targetWidthPx = [int][math]::Round($Width * $factor); $targetHeightPx = [int][math]::Round($Height * $factor)
 
 Add-Type -Namespace InvoiceThemes -Name Native -ReferencedAssemblies System.Collections -MemberDefinition @'
 [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -188,7 +189,14 @@ function Open-Invoices($theme) {
     $app.Window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState([Windows.Automation.WindowVisualState]::Normal)
     $transform = $app.Window.GetCurrentPattern([Windows.Automation.TransformPattern]::Pattern)
     if ($ScalePercent -ne 100) { $work = [FoundryUi.Display]::WorkArea(); $transform.Move($work[0], $work[1]) }
-    $transform.Resize([int][math]::Round($Width * $factor), [int][math]::Round($Height * $factor))
+    $transform.Resize($targetWidthPx, $targetHeightPx)
+    # A restored window can take a moment to reach the size it was given: wait for it (up to 5 s), then let it lay out.
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    while ($clock.ElapsedMilliseconds -lt 5000) {
+      $rect = $app.Window.Current.BoundingRectangle
+      if ([math]::Abs($rect.Width - $targetWidthPx) -le 2 -and [math]::Abs($rect.Height - $targetHeightPx) -le 2) { break }
+      Start-Sleep -Milliseconds 200
+    }
     Start-Sleep -Milliseconds 800
   } else {
     $app.Window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState([Windows.Automation.WindowVisualState]::Maximized)
@@ -318,6 +326,7 @@ try {
       $shot = Save-FoundryWindowImage $app (Join-Path $Out $spec.Image)
       $expectedDpi = [int](96 * $ScalePercent / 100)
       if ($shot.Dpi -ne $expectedDpi) { $failures.Add("${mode}: the app reports $($shot.Dpi) dpi, not $expectedDpi for a $ScalePercent% display") }
+      if ($Width -gt 0 -and ([math]::Abs($shot.Width - $targetWidthPx) -gt 2 -or [math]::Abs($shot.Height - $targetHeightPx) -gt 2)) { $failures.Add("${mode}: the window image is $($shot.Width) x $($shot.Height) px, not $targetWidthPx x $targetHeightPx") }
       $unnamed = @(Get-FoundryAccessibilityIssues $app)
       # The confirm form must open at its title, with focus still in the form (first empty field or Confirm).
       $panel = (Find-FoundryElement $app 'ConfirmScroll').Current.BoundingRectangle

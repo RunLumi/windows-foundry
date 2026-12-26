@@ -40,4 +40,3 @@ Invoke-FoundryAtDisplayScale -Width 1920 -Height 1080 -Percent 150 -ScriptBlock 
 }
 if ($failed.Count) { throw "150% gates failed: $($failed -join ', ')" }
 Write-Host "PASS: 150% gates on a 1920 x 1080 display ($(($gates | ForEach-Object { $_.Name }) -join ', '))"
-</content>
