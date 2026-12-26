@@ -371,6 +371,22 @@
       "date": "2026-12-27",
       "source": "PRODUCT.md#150-scale-on-the-runner-2026-12-27",
       "public": false
+    },
+    {
+      "id": "dpi-150-light-dark-high-contrast",
+      "result": "On GitHub's runner, the published x64 app passes the confirm form, title, focus, name and colour checks in Light, Dark and the four high contrast schemes at 150% scale: 720 x 670 DIPs on a 1920 x 1080 display, 144 dpi in every mode (6 of 6, run 52011382991).",
+      "caveat": "Virtual display only, no physical monitor. Light and Dark images are 1062 x 996 px against 1080 x 1005 px bounds (cause not established). Not measured at 175% or 200%, with Narrator, or on a physical display; screenshots not reviewed by a person.",
+      "date": "2026-12-27",
+      "source": "PRODUCT.md#150-scale-light-dark-high-contrast-and-keyboard-only-2026-12-27",
+      "public": false
+    },
+    {
+      "id": "dpi-150-keyboard-only-core-task",
+      "result": "On GitHub's runner, the published x64 app passes the keyboard-only core task at 150% scale with real key presses, from launch through filing, CSV export, undo, Settings, Preview and Move, with the app at 144 dpi (run 52011382991).",
+      "caveat": "Virtual display, maximized window and no physical monitor. Not measured at 175% or 200%, with Narrator, or on a physical display.",
+      "date": "2026-12-27",
+      "source": "PRODUCT.md#150-scale-light-dark-high-contrast-and-keyboard-only-2026-12-27",
+      "public": false
     }
   ]
 }

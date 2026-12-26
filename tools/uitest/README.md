@@ -62,7 +62,7 @@ Limits to state with any result: a connection that opens and closes within one p
 
 ## Module: `FoundryDisplay.psm1` (DPI scale and display mode)
 
-Changes the primary display for the rest of the drive. Use it only on a machine where that is acceptable: GitHub's runner, or your own PC for a short run. Restore the scale and the mode in a `finally` block; `file-organizer`'s `dpi-scale.ps1` does.
+Changes the primary display for the rest of the drive. Use it only on a machine where that is acceptable: GitHub's runner, or your own PC for a short run. For a block that needs both, use `Invoke-FoundryAtDisplayScale` (below), which restores the scale and the mode in `finally` blocks. `file-organizer`'s `dpi-scale.ps1` and `dpi-scale-gates.ps1` use it.
 
 | Function | What it does |
 | --- | --- |
@@ -71,6 +71,7 @@ Changes the primary display for the rest of the drive. Use it only on a machine 
 | `Get-FoundryDisplayModes` | Every mode the primary display lists, with `Width`, `Height`, `BitsPerPixel` and `Frequency` |
 | `Set-FoundryDisplayMode -Width <w> -Height <h>` | Changes the mode for this session only (nothing is written to the registry). Returns an object for `Restore-FoundryDisplayMode` |
 | `Restore-FoundryDisplayMode -Change <object>` | Puts back the mode that `Set-FoundryDisplayMode` replaced |
+| `Invoke-FoundryAtDisplayScale -Width <w> -Height <h> -Percent <p> -ScriptBlock <block>` | Runs the block at that mode and scale, then restores both in `finally` blocks, even when the block fails; the block's failure is thrown again afterwards. Throws before the block when the display does not list the mode or does not allow the scale |
 
 The scale range depends on the mode. On the runner's 1024 x 768 mode Windows offers up to 125%; on 1920 x 1080 up to 175%. The runner lists no mode larger than 1920 x 1080, so 200% is not reachable there. Read `Get-FoundryDpiScale` before you set a scale.
 
