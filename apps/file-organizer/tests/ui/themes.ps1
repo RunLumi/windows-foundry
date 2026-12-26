@@ -23,21 +23,32 @@ Restores the app theme and high contrast setting it found, in a finally block.
 It changes a Windows display setting while it runs, so it refuses to run outside GitHub Actions unless
 -AllowSystemChanges is given. It does not send keys or mouse input; it uses UI Automation patterns only.
 
-Usage: pwsh -File themes.ps1 -Exe <FileOrganizer.App.exe> [-Out <folder>] [-AllowSystemChanges]
+-ScalePercent (checklist 4, 150%) sets the display's DPI scale for the run and restores it, and -Width and -Height (DIPs)
+size each window instead of maximizing it, as long-labels.ps1 does. dpi-scale-gates.ps1 runs it at 150% on a 1920 x 1080
+display with a 720 x 670 DIPs window. In every mode the app must report 96 x scale / 100 dpi, so a run on a display at
+another scale fails rather than testing the wrong size.
+
+Usage: pwsh -File themes.ps1 -Exe <FileOrganizer.App.exe> [-Out <folder>] [-AllowSystemChanges] [-ScalePercent 100] [-Width <DIPs> -Height <DIPs>]
 Exit code 0 means every check passed; the summary is written to <Out>\themes.json.
 #>
 param(
   [Parameter(Mandatory)][string]$Exe,
   [string]$Out = $(if ($env:GITHUB_WORKSPACE) { Join-Path $env:GITHUB_WORKSPACE 'ui-capture\file-organizer\themes' } else { Join-Path ([IO.Path]::GetTempPath()) 'invoice-themes-ui' }),
   [double]$MaxOffPalette = 0.005,
-  [switch]$AllowSystemChanges
+  [switch]$AllowSystemChanges,
+  [ValidateRange(100, 300)][int]$ScalePercent = 100,
+  [ValidateRange(0, 4000)][int]$Width = 0,
+  [ValidateRange(0, 4000)][int]$Height = 0
 )
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS -and -not $AllowSystemChanges) { throw 'This script switches Windows high contrast on and off. Run it on GitHub Actions, or pass -AllowSystemChanges.' }
+if (($Width -gt 0) -ne ($Height -gt 0)) { throw 'Give both -Width and -Height, or neither.' }
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
 Import-Module (Join-Path $repo 'tools\uitest\FoundryUi.psm1') -Force
+Import-Module (Join-Path $repo 'tools\uitest\FoundryDisplay.psm1') -Force
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Exe = (Resolve-Path $Exe).Path
+$factor = $ScalePercent / 100.0   # DIPs to physical pixels for -Width and -Height
 
 Add-Type -Namespace InvoiceThemes -Name Native -ReferencedAssemblies System.Collections -MemberDefinition @'
 [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -172,7 +183,16 @@ $memoryBefore = if ([IO.File]::Exists($memory)) { [IO.File]::ReadAllBytes($memor
 
 function Open-Invoices($theme) {
   $app = Start-FoundryApp -Exe $Exe
-  $app.Window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState([Windows.Automation.WindowVisualState]::Maximized)
+  if ($Width -gt 0) {
+    # A fixed size, as long-labels.ps1 sizes its window: restored, moved to the top left of the work area, resized.
+    $app.Window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState([Windows.Automation.WindowVisualState]::Normal)
+    $transform = $app.Window.GetCurrentPattern([Windows.Automation.TransformPattern]::Pattern)
+    if ($ScalePercent -ne 100) { $work = [FoundryUi.Display]::WorkArea(); $transform.Move($work[0], $work[1]) }
+    $transform.Resize([int][math]::Round($Width * $factor), [int][math]::Round($Height * $factor))
+    Start-Sleep -Milliseconds 800
+  } else {
+    $app.Window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState([Windows.Automation.WindowVisualState]::Maximized)
+  }
   Set-FoundryValue $app 'Folder' $inbox
   Invoke-FoundryButton $app 'Invoices'
   [void](Find-FoundryElement $app 'ConfirmButton' -TimeoutMs 30000)
@@ -252,9 +272,11 @@ function Set-HighContrastValues($values) {
 $results = [Collections.Generic.List[object]]::new()
 $failures = [Collections.Generic.List[string]]::new()
 $themeBefore = $null; $themeChanged = $false
+$previousScale = $null
 $hcBefore = [InvoiceThemes.Native]::IsHighContrast()
 $schemeBefore = Get-HighContrastValues
 try {
+  if ($ScalePercent -ne 100) { $previousScale = Set-FoundryDpiScale -Percent $ScalePercent }
   foreach ($spec in $modes) {
     $mode = $spec.Name
     $schemeApplied = $null
@@ -294,6 +316,8 @@ try {
     $app = Open-Invoices $mode
     try {
       $shot = Save-FoundryWindowImage $app (Join-Path $Out $spec.Image)
+      $expectedDpi = [int](96 * $ScalePercent / 100)
+      if ($shot.Dpi -ne $expectedDpi) { $failures.Add("${mode}: the app reports $($shot.Dpi) dpi, not $expectedDpi for a $ScalePercent% display") }
       $unnamed = @(Get-FoundryAccessibilityIssues $app)
       # The confirm form must open at its title, with focus still in the form (first empty field or Confirm).
       $panel = (Find-FoundryElement $app 'ConfirmScroll').Current.BoundingRectangle
@@ -331,6 +355,7 @@ try {
   try { Set-HighContrastValues $schemeBefore } catch { $failures.Add("the high contrast scheme values could not be restored: $($_.Exception.Message)") }
   if ([InvoiceThemes.Native]::IsHighContrast() -ne $hcBefore) { [InvoiceThemes.Native]::SetHighContrast($hcBefore, $null) }
   if ($themeChanged) { Restore-FoundryAppTheme $themeBefore }
+  if ($null -ne $previousScale) { try { Set-FoundryDpiScale -Percent $previousScale | Out-Null } catch { $failures.Add("the display scale could not be restored: $($_.Exception.Message)") } }
   $memoryChanged = $false
   if ($null -eq $memoryBefore) { if ([IO.File]::Exists($memory)) { Remove-Item $memory; $memoryChanged = $true } }
   elseif (-not [Linq.Enumerable]::SequenceEqual([byte[]]$memoryBefore, [IO.File]::ReadAllBytes($memory))) { [IO.File]::WriteAllBytes($memory, $memoryBefore); $memoryChanged = $true }
@@ -338,8 +363,8 @@ try {
 }
 
 [ordered]@{
-  passed = ($failures.Count -eq 0); failures = @($failures); modes = @($results); supplierMemoryRestored = $memoryChanged; highContrastSchemeBefore = $schemeBefore
+  passed = ($failures.Count -eq 0); scalePercent = $ScalePercent; failures = @($failures); modes = @($results); supplierMemoryRestored = $memoryChanged; highContrastSchemeBefore = $schemeBefore
   os = [Environment]::OSVersion.VersionString; arch = $env:PROCESSOR_ARCHITECTURE; ranAt = (Get-Date).ToString('o')
 } | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $Out 'themes.json') -Encoding utf8
 if ($failures.Count) { $failures | ForEach-Object { Write-Host "FAIL $_" }; exit 1 }
-Write-Host "PASS: light, dark and high contrast in $($results.Count) modes (all four schemes)"
+Write-Host "PASS: light, dark and high contrast in $($results.Count) modes (all four schemes) at $ScalePercent% scale"

@@ -33,18 +33,24 @@ script refuses to send a key when it is not. It waits for the desktop to be idle
 -Maximize maximizes the window before step 0 (default on GitHub Actions, where the window opens 754 px wide and
 Undo batches and the CSV commands sit in the command bar's overflow menu, which this drive does not cover).
 
-Usage: powershell -File keyboard-only.ps1 -Exe <FileOrganizer.App.exe> [-Out <folder>] [-IdleSeconds 60] [-Maximize]
+-ScalePercent (checklist 4, 150%) sets the display's DPI scale for the run and restores it. The app must report
+96 x scale / 100 dpi on its launch capture (launch.png), so a run on a display at another scale fails rather than testing
+the wrong size. dpi-scale-gates.ps1 runs it at 150% on a 1920 x 1080 display.
+
+Usage: powershell -File keyboard-only.ps1 -Exe <FileOrganizer.App.exe> [-Out <folder>] [-IdleSeconds 60] [-Maximize] [-ScalePercent 100]
 Exit code 0 means every check passed; the summary is written to <Out>\keyboard-only.json.
 #>
 param(
   [Parameter(Mandatory)][string]$Exe,
   [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) 'invoice-keyboard-only-ui'),
   [int]$IdleSeconds = 60,
-  [switch]$Maximize = [bool]$env:GITHUB_ACTIONS
+  [switch]$Maximize = [bool]$env:GITHUB_ACTIONS,
+  [ValidateRange(100, 300)][int]$ScalePercent = 100
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
 Import-Module (Join-Path $repo 'tools\uitest\FoundryUi.psm1') -Force
+Import-Module (Join-Path $repo 'tools\uitest\FoundryDisplay.psm1') -Force
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Exe = (Resolve-Path $Exe).Path
 
@@ -201,8 +207,11 @@ function Get-TabCycle($app, [switch]$Backward, [string]$shots) {
 $result = 'failed'
 $failure = $null
 $app = $null
+$previousScale = $null
+$launch = $null
 try {
   if ([IO.Directory]::Exists($journal)) { throw "A journal already exists for the temporary inbox: $journal" }
+  if ($ScalePercent -ne 100) { $previousScale = Set-FoundryDpiScale -Percent $ScalePercent }
   $app = Start-FoundryApp -Exe $Exe
   Assert-FoundryForeground $app
   if ($Maximize) {
@@ -211,6 +220,10 @@ try {
     Assert-FoundryForeground $app
   }
   Start-Sleep -Milliseconds 500
+  # The app must be drawn at the requested scale (96 dpi x scale / 100); the launch capture is kept as evidence.
+  $launch = Save-FoundryWindowImage $app (Join-Path $Out 'launch.png')
+  $expectedDpi = [int](96 * $ScalePercent / 100)
+  if ($launch.Dpi -ne $expectedDpi) { throw "The app reports $($launch.Dpi) dpi, not $expectedDpi for a $ScalePercent% display" }
 
   # 0. Focus at launch.
   $f = Wait-Focus $app 'Folder' 'launch'
@@ -398,6 +411,9 @@ try {
   Write-Host "FAILED: $failure"
 } finally {
   if ($app -and -not $app.Process.HasExited) { Stop-FoundryApp $app }
+  if ($null -ne $previousScale) {
+    try { Set-FoundryDpiScale -Percent $previousScale | Out-Null } catch { $result = 'failed'; $failure = "$failure restoring the display scale failed: $($_.Exception.Message)" }
+  }
   $memoryAfter = if ([IO.File]::Exists($memory)) { [IO.File]::ReadAllBytes($memory) } else { $null }
   $memoryChanged = -not (($null -eq $memoryBefore -and $null -eq $memoryAfter) -or
     ($null -ne $memoryBefore -and $null -ne $memoryAfter -and [Convert]::ToBase64String($memoryBefore) -eq [Convert]::ToBase64String($memoryAfter)))
@@ -406,7 +422,8 @@ try {
   }
   $summary = [ordered]@{
     result = $result; failure = $failure; invoices = $count; keystrokes = $script:keys; exe = $Exe; supplierMemoryChanged = $memoryChanged
-    maximized = [bool]$Maximize; os = [Environment]::OSVersion.VersionString; arch = $env:PROCESSOR_ARCHITECTURE; ranAt = (Get-Date).ToString('o'); steps = $log
+    maximized = [bool]$Maximize; scalePercent = $ScalePercent; dpi = $(if ($launch) { $launch.Dpi } else { $null })
+    os = [Environment]::OSVersion.VersionString; arch = $env:PROCESSOR_ARCHITECTURE; ranAt = (Get-Date).ToString('o'); steps = $log
   }
   $summary | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 (Join-Path $Out 'keyboard-only.json')
   if ($result -eq 'passed') {
