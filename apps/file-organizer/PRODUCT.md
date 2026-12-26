@@ -1269,5 +1269,31 @@ Not verified, and still open in checklist item 4:
 - 200% scale. An owner check on a display that allows 200% is needed, for example a 2560 x 1440 display; its taskbar leaves about 672 DIPs there, so run it with `-Height 670`: `long-labels-locales.ps1 -Exe <FileOrganizer.App.exe> -Widths 720 -Height 670 -ScalePercent 200`.
 - 175%, the runner's largest scale: the window would be about 569 DIPs tall, where the fields scroll, so it is not gated.
 - The compact 720 x 688 size at 150% (it needs the taskbar hidden; not done).
-- Light, dark and high contrast at 150% (`themes.ps1` runs at 96 dpi only).
+- Light, dark and high contrast at 150%: passed on the runner on 2026-12-27, see the next section.
 - Narrator speech order (unchanged).
+
+## 150% scale: light, dark, high contrast and keyboard-only (2026-12-27)
+
+Checklist item 4 asks for light, dark and high contrast, and for the keyboard-only core task, at 150% as well as 100%. `tests/ui/dpi-scale-gates.ps1` runs three 150% gates in one display change. `Invoke-FoundryAtDisplayScale` in `tools/uitest/FoundryDisplay.psm1` sets the primary display to 1920 x 1080 and the scale to 150%, and restores both afterwards, even on failure:
+- the confirm form in seven languages at 720 x 670 DIPs (the gate from earlier today, `long-labels-locales.ps1 -ScalePercent 150`);
+- `themes.ps1 -ScalePercent 150 -Width 720 -Height 670`: Light, Dark and the four high contrast schemes, each window 720 x 670 DIPs (1080 x 1005 px);
+- `keyboard-only.ps1 -ScalePercent 150`: the core task with real key presses, with the window maximized.
+
+`themes.ps1` and `keyboard-only.ps1` set and restore their own scale when `-ScalePercent` is not 100. Both check that the app reports 96 x scale / 100 dpi (144 dpi at 150%) in every mode, and `keyboard-only.ps1` checks it on its launch capture, so a run on a display at another scale fails rather than testing the wrong size. At 100% their checks are unchanged apart from that dpi check.
+
+Result on GitHub's Windows runner (`ui-capture.yml`, published x64 exe, head 80da0ae; [run 52011382991](https://github.com/streamentry/windows-foundry/actions/runs/52011382991), drive exit 0 in 93.9 s):
+- Confirm form: 7 of 7 languages pass at 1080 x 1005 px, the app at 144 dpi.
+- Themes: 6 of 6 modes pass, each at 144 dpi, with the title and all five fields shown, focus in the form and no unnamed control. All four high contrast schemes applied; each was checked against its own theme file's Window and WindowText colors. Off-palette pixels were 0.004% to 0.031% and filled off-palette areas 0.004% in the high contrast modes (limit 0.5%). Median luminance was 1.0 in Light and 0.0 in Dark, rounded (limits 0.75 and 0.25).
+- Keyboard-only: every step passes at 150% with the app at 144 dpi: launch focus on Folder; a closed focus loop, forward and backward; invoices read and confirmed, with a typed supplier for the fourth; filing; Save handoff and Reconciliation CSV saved, focus back on each button; undo; Settings; Preview, Move and undo.
+
+Runs before that one, kept as history:
+- [52010033207](https://github.com/streamentry/windows-foundry/actions/runs/52010033207) (63642f0): the confirm form and themes passed, but `dpi-scale-gates.ps1` ended with a stray line of markup that PowerShell ran as a command, so the drive exited 1. Removed in 243a0fd.
+- [52010760594](https://github.com/streamentry/windows-foundry/actions/runs/52010760594) (243a0fd): only the Light and Dark windows failed. Their captured images were 1062 x 996 px, while the window was 1080 x 1005 px and the High Contrast images matched it. The gate now checks the window's bounds (what `Resize` sets, and the size `long-labels.ps1` reports) and records both sizes (80da0ae).
+
+Findings, not fixed:
+- In Light and Dark the captured image (the visible frame) is 1062 x 996 px, 12 x 6 DIPs smaller than the window's bounds; in the four high contrast modes it matches the bounds. The cause is not established. The Light and Dark checks ran on that smaller image, so they covered it, not the full bounds.
+- The screenshots were not reviewed by a person; the agent read the summaries and the gate results.
+
+Not verified: 175% and 200% scale (the runner's largest mode allows 175%; 200% needs a display that allows it, see the section above), Narrator, and a physical display.
+
+Checks on this PC: `foundry validate` (20 apps); `tools/tests` 49 OK; `foundry check file-organizer`: build 0 warnings and 0 errors, 155 core and 67 Windows tests pass; the changed scripts and module parse with 0 errors under Windows PowerShell 5.1.

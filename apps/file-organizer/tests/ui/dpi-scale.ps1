@@ -24,21 +24,15 @@ Import-Module (Join-Path $repo 'tools\uitest\FoundryDisplay.psm1') -Force
 $Exe = (Resolve-Path $Exe).Path
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 
-$originalScale = Get-FoundryDpiScale
-$change = $null
+$here = $PSScriptRoot
 $failure = $null
 try {
-  $listed = @(Get-FoundryDisplayModes | Where-Object { $_.BitsPerPixel -eq 32 -and $_.Width -eq 1920 -and $_.Height -eq 1080 })
-  if (-not $listed.Count) { throw 'The display does not list 1920 x 1080 at 32 bits, so 150% cannot be measured on it.' }
-  $change = Set-FoundryDisplayMode -Width 1920 -Height 1080
-  Set-FoundryDpiScale -Percent 150 | Out-Null
-  & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'long-labels-locales.ps1') -Exe $Exe -Out (Join-Path $Out '150') -Widths 720 -Height 670 -ScalePercent 150
-  if ($LASTEXITCODE -ne 0) { throw "The confirm form at 150% failed (exit code $LASTEXITCODE); see the gate output above." }
+  Invoke-FoundryAtDisplayScale -Width 1920 -Height 1080 -Percent 150 -ScriptBlock {
+    & pwsh -NoProfile -File (Join-Path $here 'long-labels-locales.ps1') -Exe $Exe -Out (Join-Path $Out '150') -Widths 720 -Height 670 -ScalePercent 150
+    if ($LASTEXITCODE -ne 0) { throw "The confirm form at 150% failed (exit code $LASTEXITCODE); see the gate output above." }
+  }
 } catch {
   $failure = $_.Exception.Message
-} finally {
-  try { Set-FoundryDpiScale -Percent $originalScale.Percent | Out-Null } catch { $failure = "$failure restoring the scale failed: $($_.Exception.Message)" }
-  if ($change) { try { Restore-FoundryDisplayMode $change } catch { $failure = "$failure restoring the mode failed: $($_.Exception.Message)" } }
 }
 if ($failure) { Write-Host "FAIL $failure"; exit 1 }
 Write-Host "PASS: confirm form at 150% (720 x 670 DIPs on a 1920 x 1080 display, 144 dpi) in every language of long-labels-locales.ps1"

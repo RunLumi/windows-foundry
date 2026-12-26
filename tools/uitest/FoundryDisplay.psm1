@@ -201,4 +201,33 @@ function Restore-FoundryDisplayMode {
   if ($status -ne 0) { throw "ChangeDisplaySettingsEx returned $status when restoring the mode." }
 }
 
-Export-ModuleMember -Function Get-FoundryDpiScale, Set-FoundryDpiScale, Get-FoundryDisplayModes, Set-FoundryDisplayMode, Restore-FoundryDisplayMode
+function Invoke-FoundryAtDisplayScale {
+  <# Runs ScriptBlock with the primary display at Width x Height (32 bits per pixel, this session only) and at the DPI
+     scale Percent. The scale and the mode are put back in finally blocks, even when the block fails, and a failure of
+     the block is thrown again afterwards. Throws before the block runs when the display does not list the mode or does
+     not allow the scale. #>
+  param(
+    [Parameter(Mandatory)][int]$Width,
+    [Parameter(Mandatory)][int]$Height,
+    [Parameter(Mandatory)][ValidateSet(100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500)][int]$Percent,
+    [Parameter(Mandatory)][scriptblock]$ScriptBlock
+  )
+  $originalScale = Get-FoundryDpiScale
+  $change = $null
+  $failure = $null
+  try {
+    $listed = @(Get-FoundryDisplayModes | Where-Object { $_.BitsPerPixel -eq 32 -and $_.Width -eq $Width -and $_.Height -eq $Height })
+    if (-not $listed.Count) { throw "The display does not list ${Width} x ${Height} at 32 bits, so $Percent% cannot be measured on it." }
+    $change = Set-FoundryDisplayMode -Width $Width -Height $Height
+    Set-FoundryDpiScale -Percent $Percent | Out-Null
+    & $ScriptBlock
+  } catch {
+    $failure = $_.Exception.Message
+  } finally {
+    try { Set-FoundryDpiScale -Percent $originalScale.Percent | Out-Null } catch { $failure = "$failure restoring the scale failed: $($_.Exception.Message)" }
+    if ($change) { try { Restore-FoundryDisplayMode $change } catch { $failure = "$failure restoring the mode failed: $($_.Exception.Message)" } }
+  }
+  if ($failure) { throw $failure }
+}
+
+Export-ModuleMember -Function Get-FoundryDpiScale, Set-FoundryDpiScale, Get-FoundryDisplayModes, Set-FoundryDisplayMode, Restore-FoundryDisplayMode, Invoke-FoundryAtDisplayScale
