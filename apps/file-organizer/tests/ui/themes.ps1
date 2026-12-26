@@ -326,7 +326,10 @@ try {
       $shot = Save-FoundryWindowImage $app (Join-Path $Out $spec.Image)
       $expectedDpi = [int](96 * $ScalePercent / 100)
       if ($shot.Dpi -ne $expectedDpi) { $failures.Add("${mode}: the app reports $($shot.Dpi) dpi, not $expectedDpi for a $ScalePercent% display") }
-      if ($Width -gt 0 -and ([math]::Abs($shot.Width - $targetWidthPx) -gt 2 -or [math]::Abs($shot.Height - $targetHeightPx) -gt 2)) { $failures.Add("${mode}: the window image is $($shot.Width) x $($shot.Height) px, not $targetWidthPx x $targetHeightPx") }
+      # The window's bounds are what Resize sets (long-labels.ps1 reports the same); the image can be smaller than them, because
+      # it is the visible frame, so both are recorded.
+      $outer = $app.Window.Current.BoundingRectangle
+      if ($Width -gt 0 -and ([math]::Abs($outer.Width - $targetWidthPx) -gt 2 -or [math]::Abs($outer.Height - $targetHeightPx) -gt 2)) { $failures.Add("${mode}: the window is $([math]::Round($outer.Width)) x $([math]::Round($outer.Height)) px, not $targetWidthPx x $targetHeightPx") }
       $unnamed = @(Get-FoundryAccessibilityIssues $app)
       # The confirm form must open at its title, with focus still in the form (first empty field or Confirm).
       $panel = (Find-FoundryElement $app 'ConfirmScroll').Current.BoundingRectangle
@@ -336,7 +339,7 @@ try {
       $titleShown = & $inPanel $title
       # Every value to confirm must be fully visible with the title, so nobody confirms a total they cannot see.
       $hiddenFields = @('SupplierBox', 'IdBox', 'DateBox', 'CurrencyBox', 'TotalBox' | Where-Object { -not (& $inPanel (Find-FoundryElement $app $_).Current) })
-      $entry = [ordered]@{ mode = $mode; schemeApplied = $schemeApplied; schemeMethod = $schemeMethod; schemeRecorded = $schemeRecorded; image = (Split-Path $shot.Path -Leaf); width = $shot.Width; height = $shot.Height; dpi = $shot.Dpi; unnamed = $unnamed.Count; titleShown = $titleShown; hiddenFields = ($hiddenFields -join ' '); focus = $focus.AutomationId }
+      $entry = [ordered]@{ mode = $mode; schemeApplied = $schemeApplied; schemeMethod = $schemeMethod; schemeRecorded = $schemeRecorded; image = (Split-Path $shot.Path -Leaf); width = $shot.Width; height = $shot.Height; outerWidth = [math]::Round($outer.Width); outerHeight = [math]::Round($outer.Height); dpi = $shot.Dpi; unnamed = $unnamed.Count; titleShown = $titleShown; hiddenFields = ($hiddenFields -join ' '); focus = $focus.AutomationId }
       if (-not $titleShown) { $failures.Add("${mode}: the confirm form's title is not on screen (title $($title.BoundingRectangle), panel $panel)") }
       if ($hiddenFields.Count) { $failures.Add("${mode}: form fields not fully on screen with the title: $($hiddenFields -join ', ') (panel $panel)") }
       if ($focus.AutomationId -notin 'SupplierBox', 'IdBox', 'DateBox', 'CurrencyBox', 'TotalBox', 'ConfirmButton') { $failures.Add("${mode}: focus is on '$($focus.AutomationId)', not in the confirm form") }
