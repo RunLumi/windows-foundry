@@ -1,0 +1,189 @@
+<#
+Keyboard-only check of the core task for Document Change Evidence (accessibility gate: keyboard and accessible names).
+
+Drives the published exe with real key presses only (SendInput: Tab, Shift+Tab, Enter, Escape and typed text). UI
+Automation is used to read which element has keyboard focus, the result and the status line, and to list controls
+without an accessible name; no pattern is invoked to change the app. The window is closed with the app's own close,
+not a key press (the shared key map has no Alt+F4). Steps:
+  0. At launch focus must be on Previous version, the first field.
+  1. Tab forward from Previous version through every stop, then Shift+Tab back. The order must be a closed loop:
+     forward After, Compare clauses, Results, Settings, Previous version; backward Settings, Results, Compare clauses,
+     After, Previous version.
+  2. Type the previous version, Tab to New version and type the new version. Each box must hold what was typed.
+  3. Tab to Compare clauses and press Enter. The report must count at least one material change and name both words
+     that changed (Ruritania and Freedonia). The status line must report the result. Focus must stay in the app.
+  4. Tab to Results (read-only). Focus must be on it.
+  5. Tab to Settings and press Enter: focus must enter the flyout on the usage switch, Tab must reach the privacy link,
+     and Escape must close the flyout and return focus to Settings. The switch and the link are never activated.
+  6. Every focus stop must be inside the app and named, and no interactive control in the window may lack a name
+     (Get-FoundryAccessibilityIssues).
+  7. Close the window with the app's own close and check that the process exits.
+
+Usage: powershell -File keyboard-only.ps1 -Exe <LocalAiWorkbench.App.exe> [-Out <folder>]
+Writes <Out>\keyboard-only.json and prints it. Exit code 0 means every check passed.
+#>
+param(
+  [Parameter(Mandatory)][string]$Exe,
+  [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) 'document-change-keyboard')
+)
+$ErrorActionPreference = 'Stop'
+$repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
+Import-Module (Join-Path $repo 'tools\uitest\FoundryUi.psm1') -Force
+New-Item -ItemType Directory -Force -Path $Out | Out-Null
+$Exe = (Resolve-Path $Exe).Path
+
+$previous = @'
+1. Services. The Provider shall deliver the Services described in Schedule A.
+2. Fees. The Client shall pay each invoice within 30 days.
+3. Governing law. This agreement is governed by the laws of Ruritania.
+'@
+$revised = @'
+1. Services. The Provider may deliver the Services described in Schedule A.
+2. Fees. The Client shall pay each invoice within 30 days.
+3. Governing law. This agreement is governed by the laws of Freedonia.
+'@
+
+$problems = New-Object System.Collections.Generic.List[string]
+$stops = New-Object System.Collections.Generic.List[object]
+$summary = [ordered]@{ exe = $Exe }
+
+function Get-Normalized([string]$Text) {
+  return (($Text -replace "`r`n", "`n") -replace "`r", "`n")
+}
+
+function Add-Stop([string]$Step, $App) {
+  $f = Get-FoundryFocus $App
+  $stops.Add([pscustomobject]@{ step = $Step; id = $f.AutomationId; name = $f.Name; type = $f.Type; enabled = $f.Enabled; inApp = $f.InApp })
+  return $f
+}
+
+function Test-Stop($App, [string]$Step, [string]$Id, [string]$Name = '') {
+  $f = Add-Stop $Step $App
+  if ($f.AutomationId -ne $Id) { $problems.Add("${Step}: focus is on '$($f.Name)' ($($f.AutomationId)), expected $Id") }
+  elseif ($Name -and $f.Name -ne $Name) { $problems.Add("${Step}: $Id is named '$($f.Name)', expected '$Name'") }
+  return $f
+}
+
+function Wait-Focus($App, [string]$Id, [int]$TimeoutMs = 3000) {
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  do {
+    $f = Get-FoundryFocus $App
+    if ($f.AutomationId -eq $Id) { return $f }
+    Start-Sleep -Milliseconds 100
+  } while ($clock.ElapsedMilliseconds -lt $TimeoutMs)
+  return $f
+}
+
+function Send-Lines($App, [string]$Text) {
+  $lines = @($Text -split '\r?\n')
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($i -gt 0) { Send-FoundryKey $App Enter -SettleMs 50 }
+    if ($lines[$i].Length -gt 0) { Send-FoundryText $App $lines[$i] -SettleMs 50 }
+  }
+}
+
+function Wait-Value($App, [string]$Id, [string]$Expected) {
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  do {
+    $actual = Get-Normalized (Get-FoundryValue $App $Id)
+    if ($actual -eq $Expected) { return }
+    Start-Sleep -Milliseconds 100
+  } while ($clock.ElapsedMilliseconds -lt 15000)
+  $problems.Add("$Id does not hold the typed text: it holds $($actual.Length) characters, expected $($Expected.Length)")
+}
+
+$app = $null
+try {
+  $app = Start-FoundryApp -Exe $Exe
+  Maximize-FoundryWindow -App $app
+  Assert-FoundryForeground -App $app
+  Start-Sleep -Milliseconds 500
+
+  # 0. Launch focus.
+  $launch = Add-Stop 'launch' $app
+  $summary['launchFocus'] = "$($launch.Name) ($($launch.AutomationId))"
+  if ($launch.AutomationId -ne 'Before') { $problems.Add("at launch focus is on '$($launch.Name)' ($($launch.AutomationId)), not Previous version") }
+  for ($i = 0; $i -lt 8 -and (Get-FoundryFocus $app).AutomationId -ne 'Before'; $i++) { Send-FoundryKey $app Tab }
+  if ((Get-FoundryFocus $app).AutomationId -ne 'Before') { throw 'Tab did not reach Previous version within 8 presses.' }
+
+  # 1. Tab order, forward and back, as a closed loop.
+  $forward = @()
+  for ($i = 1; $i -le 5; $i++) { Send-FoundryKey $app Tab; $forward += (Add-Stop "forward $i" $app).AutomationId }
+  $summary['tabOrderForward'] = $forward -join ' '
+  if ($summary['tabOrderForward'] -ne 'After Run Output SettingsButton Before') { $problems.Add("forward Tab order is '$($summary['tabOrderForward'])', expected 'After Run Output SettingsButton Before'") }
+  $backward = @()
+  for ($i = 1; $i -le 5; $i++) { Send-FoundryKey $app Tab -Shift; $backward += (Add-Stop "backward $i" $app).AutomationId }
+  $summary['tabOrderBackward'] = $backward -join ' '
+  if ($summary['tabOrderBackward'] -ne 'SettingsButton Output Run After Before') { $problems.Add("backward Tab order is '$($summary['tabOrderBackward'])', expected 'SettingsButton Output Run After Before'") }
+
+  # 2. Type both versions by keyboard.
+  $null = Test-Stop $app 'typing start' 'Before'
+  Send-Lines $app $previous
+  Wait-Value $app 'Before' (Get-Normalized $previous)
+  Send-FoundryKey $app Tab
+  $null = Test-Stop $app 'to New version' 'After'
+  Send-Lines $app $revised
+  Wait-Value $app 'After' (Get-Normalized $revised)
+
+  # 3. Compare clauses with Enter.
+  Send-FoundryKey $app Tab
+  $null = Test-Stop $app 'to Compare clauses' 'Run' 'Compare clauses'
+  Save-FoundryWindowImage $app (Join-Path $Out 'focus-on-compare.png') | Out-Null
+  Send-FoundryKey $app Enter
+  $material = 0
+  $namesNewWords = $false
+  try {
+    $report = Wait-FoundryText -App $app -Id 'Output' -Pattern '^Material changes: \d+\.'
+    $material = [int]([regex]::Match($report, '^Material changes: (\d+)\.').Groups[1].Value)
+    $namesNewWords = ($report -match 'Ruritania') -and ($report -match 'Freedonia')
+  } catch { $problems.Add("no comparison report appeared: $($_.Exception.Message)") }
+  $summary['materialChanges'] = $material
+  $summary['reportNamesNewWords'] = $namesNewWords
+  if ($material -lt 1 -or -not $namesNewWords) { $problems.Add('the comparison did not report the changed words') }
+  try { Wait-FoundryText -App $app -Id 'Status' -Pattern 'material changes' | Out-Null } catch { $problems.Add('the status line does not report the result') }
+  $afterRun = Add-Stop 'after Compare clauses' $app
+  if (-not $afterRun.InApp) { $problems.Add('focus left the app after Compare clauses') }
+
+  # 4. Results (read-only text) is reachable by Tab.
+  Send-FoundryKey $app Tab
+  $null = Test-Stop $app 'to Results' 'Output'
+
+  # 5. Settings flyout: opens on Enter, Tab reaches the privacy link, Escape returns focus to Settings.
+  Send-FoundryKey $app Tab
+  $null = Test-Stop $app 'to Settings' 'SettingsButton' 'Settings'
+  Send-FoundryKey $app Enter -SettleMs 300
+  $null = Wait-Focus $app 'ShareUsageToggle' 3000
+  $inFlyout = Add-Stop 'Settings opened' $app
+  if ($inFlyout.AutomationId -ne 'ShareUsageToggle') { $problems.Add("Enter on Settings put focus on '$($inFlyout.Name)' ($($inFlyout.AutomationId)), not the usage switch") }
+  Send-FoundryKey $app Tab
+  $link = Add-Stop 'flyout after Tab' $app
+  if ($link.Name -ne 'Privacy policy') { $problems.Add("Tab in the flyout reached '$($link.Name)' ($($link.AutomationId)), not the privacy link") }
+  Send-FoundryKey $app Escape -SettleMs 300
+  $back = Wait-Focus $app 'SettingsButton' 3000
+  $null = Add-Stop 'Settings closed' $app
+  if ($back.AutomationId -ne 'SettingsButton') { $problems.Add("Escape left focus on '$($back.Name)' ($($back.AutomationId)), not Settings") }
+
+  # 6. Names: every control in the window, and every focus stop the drive reached.
+  $issues = @(Get-FoundryAccessibilityIssues $app)
+  $summary['accessibilityIssues'] = @($issues | ForEach-Object { "$($_.Issue) $($_.Type) $($_.AutomationId)" })
+  if ($issues.Count -gt 0) { $problems.Add("$($issues.Count) interactive control(s) have no accessible name") }
+  $unnamed = @($stops | Where-Object { $_.inApp -and -not $_.name.Trim() } | ForEach-Object { $_.id } | Select-Object -Unique)
+  foreach ($id in $unnamed) { $problems.Add("focus stop '$id' has no accessible name") }
+
+  # 7. The app's own close.
+  try { Close-FoundryApp -App $app; $summary['closedByApp'] = $true } catch { $problems.Add("the window did not close: $($_.Exception.Message)") }
+} catch {
+  $problems.Add("drive error: $($_.Exception.Message)")
+} finally {
+  if ($app) { Stop-FoundryApp -App $app }
+}
+
+$summary['stops'] = @($stops)
+$summary['problems'] = @($problems)
+$summary['result'] = if ($problems.Count -eq 0) { 'passed' } else { 'failed' }
+$json = $summary | ConvertTo-Json -Depth 6
+Set-Content -LiteralPath (Join-Path $Out 'keyboard-only.json') -Value $json -Encoding utf8
+Write-Host $json
+Write-Host "Document Change Evidence keyboard-only drive: $($summary['result']). Problems: $($problems.Count)."
+foreach ($p in $problems) { Write-Host "  problem: $p" }
+if ($problems.Count -gt 0) { exit 1 }
