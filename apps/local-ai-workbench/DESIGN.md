@@ -24,6 +24,7 @@ Blue is for brackets and the current change. Added and removed text also use und
 - Document text uses Segoe UI Variable Text at 14/22 px, up to 72 characters per line; a toggle switches to Cascadia Mono.
 - Long unchanged passages fold to `118 unchanged lines`.
 - A change list on demand: number, old line, new line, reviewed state.
+- Default window: 960 x 660 DIPs, scaled to the window's DPI and centered in the work area (`MainWindow.xaml.cs`). At 100% and 150% the first field, Results, Compare clauses and the status line are whole at that size; the second field scrolls below the first (measured 2026-12-27, PRODUCT.md).
 
 ## States and motion
 - Empty: two blank pages headed `Previous version` and `New version`.
