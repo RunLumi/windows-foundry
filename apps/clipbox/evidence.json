@@ -3,5 +3,22 @@
   "site": {
     "listed": true
   },
-  "results": []
+  "results": [
+    {
+      "id": "snippets-not-on-disk-test-build",
+      "result": "In the published test build (no telemetry values), after a snippet carrying a fresh marker was added and copied, no file under the user's app data, TEMP, Documents, Desktop or Downloads held the marker, with the window open or after it closed (2 runs, about 3,660 files and 1.2 GB searched each time).",
+      "caveat": "Test build only. The release build keeps an install ID and an anonymous usage queue on disk (no snippet text). The search reads UTF-8 and UTF-16LE text in files only; 35 locked files and 19 files over 16 MB were listed, not read.",
+      "date": "2026-12-28",
+      "source": "PRODUCT.md#claim-check-nothing-saved-to-disk-and-no-upload-2026-12-28",
+      "public": false
+    },
+    {
+      "id": "no-socket-test-build",
+      "result": "In the published test build (no telemetry values), the app's process owned no TCP or UDP endpoint while a snippet was added and copied and after the window closed (2 runs; the socket watcher saw a loopback control first).",
+      "caveat": "Test build only. Release-build traffic (anonymous usage counts) and a release-candidate check against a test endpoint were not run. A socket opened before the window appears is not attributed.",
+      "date": "2026-12-28",
+      "source": "PRODUCT.md#claim-check-nothing-saved-to-disk-and-no-upload-2026-12-28",
+      "public": false
+    }
+  ]
 }
