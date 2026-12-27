@@ -7,7 +7,7 @@
     {
       "id": "contract-pairs",
       "result": "On 100 synthetic contract pairs driven through the real UI, all 50 material edits were cited at the edited clause, with 0 false alarms on the 50 noise-only revisions; a line diff tool flagged all 50 noise-only revisions.",
-      "caveat": "Templated 14-clause agreements; the same author wrote the fixtures and the checker. Plain pasted text only; no real contracts, PDFs or timed reviewer tasks yet.",
+      "caveat": "Templated 14-clause agreements; the same author wrote the fixtures and the checker. Plain pasted text only; no real contracts, PDFs or timed reviewer tasks yet. The driver script this measurement names, drive-doc.ps1, is not in this repository (found 2026-12-27), so it cannot be re-run from the repository yet.",
       "date": "2026-12-16",
       "source": "PRODUCT.md#measured-100-synthetic-contract-pairs-2026-12-16",
       "public": true
@@ -26,6 +26,14 @@
       "caveat": "A test endpoint with a key generated for the run, not the owner's endpoint; one launch and one comparison flow; x64 only. Each batch carries a random install identifier, and the Store privacy declaration for it is an owner decision. Two session_start and one session_end for one launch, not investigated.",
       "date": "2026-12-26",
       "source": "PRODUCT.md#outbound-traffic-and-the-never-uploaded-claim-2026-12-26",
+      "public": false
+    },
+    {
+      "id": "keyboard-only-core-task",
+      "result": "On GitHub's Windows runner the published x64 build passed a keyboard-only drive (run 52088487251, 2026-12-27): focus starts in Previous version, Tab order is a closed loop, Compare clauses runs on Enter and reports the changed words, Settings opens and Escape returns focus, and every control is named.",
+      "caveat": "One runner (a virtual machine), x64 only, one maximized window at 96 dpi, one flow. The usage switch is disabled without telemetry values, so the flyout check starts on the privacy link. Not verified: ARM64, the installed package, a standard user, Narrator, 150% and 200% scale, other high contrast schemes, keyboard users.",
+      "date": "2026-12-27",
+      "source": "PRODUCT.md#keyboard-only-core-task-2026-12-27",
       "public": false
     }
   ]

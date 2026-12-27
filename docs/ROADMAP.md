@@ -139,6 +139,7 @@ Marketplace Delivery Converter slice (2026-12-15): saved delivery contracts, Pad
 
 - [x] Upload claim: the silent build opened no socket during a comparison (run 51903036029), and the release candidate sent only allowlisted batches to a test endpoint with no document text in any batch (run 51903294741), 2026-12-26 ([PRODUCT.md](../apps/local-ai-workbench/PRODUCT.md#outbound-traffic-and-the-never-uploaded-claim-2026-12-26)). Not verified: ARM64, the installed package, a standard user, the Store-signed package, real documents.
 - [ ] Owner decisions: the privacy declaration for the random install identifier in each usage batch, and whether the test-endpoint release-candidate check counts as the gate for the upload wording.
+- [x] Keyboard-only core task and accessible names: `tests/ui/keyboard-only.ps1` passed on the runner (run 52088487251, 2026-12-27), after two focus defects were fixed (Compare clauses kept focus; launch focus moved into Previous version). Not verified: Narrator, 150% and 200% scale, the other high contrast schemes, ARM64, the installed package ([PRODUCT.md](../apps/local-ai-workbench/PRODUCT.md#keyboard-only-core-task-2026-12-27)).
 
 ## Microsoft Store release path
 
