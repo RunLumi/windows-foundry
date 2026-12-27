@@ -164,6 +164,7 @@ try {
   Write-Trace 'settings'
   Send-FoundryKey $app Tab
   $null = Test-Stop $app 'to Settings' 'SettingsButton' 'Settings'
+  if ((Get-FoundryFocus $app).AutomationId -eq 'SettingsButton') {
   Send-FoundryKey $app Enter -SettleMs 300
   $null = Wait-Focus $app 'ShareUsageToggle' 3000
   $inFlyout = Add-Stop 'Settings opened' $app
@@ -175,6 +176,9 @@ try {
   $back = Wait-Focus $app 'SettingsButton' 3000
   $null = Add-Stop 'Settings closed' $app
   if ($back.AutomationId -ne 'SettingsButton') { $problems.Add("Escape left focus on '$($back.Name)' ($($back.AutomationId)), not Settings") }
+  } else {
+    $problems.Add('the flyout steps were skipped: focus was not on Settings, so no key was sent')
+  }
 
   # 6. Names: every control in the window, and every focus stop the drive reached.
   Write-Trace 'names'

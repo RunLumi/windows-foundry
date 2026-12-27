@@ -6,11 +6,19 @@ namespace LocalAiWorkbench.App;
 public sealed partial class MainWindow : Window
 {
     private CancellationTokenSource? operation;
+    private bool startedInFirstField;
     public MainWindow()
     {
         InitializeComponent();
         Foundry.UsageStatistics.Bind(ShareUsageToggle);
         Closed += (_, _) => operation?.Cancel();
+        // Keyboard users start in the first field, not on the unnamed window root.
+        Activated += (_, _) =>
+        {
+            if (startedInFirstField) return;
+            startedInFirstField = true;
+            Before.Focus(FocusState.Programmatic);
+        };
     }
 
     private void CancelClicked(object sender, RoutedEventArgs e) => operation?.Cancel();
@@ -20,7 +28,7 @@ public sealed partial class MainWindow : Window
         if (operation is not null) return;
         using var token = new CancellationTokenSource();
         operation = token;
-        Run.IsEnabled = false;
+        // Run stays enabled: a disabled button loses keyboard focus, and Tab would then start from the results.
         Cancel.IsEnabled = true;
         Output.Text = "";
         Status.Text = "Working locally...";
@@ -39,7 +47,6 @@ public sealed partial class MainWindow : Window
         finally
         {
             operation = null;
-            Run.IsEnabled = true;
             Cancel.IsEnabled = false;
         }
     }
