@@ -403,6 +403,14 @@
       "date": "2026-12-27",
       "source": "PRODUCT.md#150-scale-narrow-window-right-to-left-and-cjk-2026-12-27",
       "public": false
+    },
+    {
+      "id": "dpi-150-confirm-form-683",
+      "result": "On GitHub's runner at 150% scale (1920 x 1080, 144 dpi), the published x64 app passes the confirm form at 683 DIPs wide and 670 high in seven languages (en-US, de-DE, el-GR, fr-FR, nl-NL, hi-IN, qps-ploc): title and five values inside the scrolling panel, Confirm and Skip pinned below it, every control named, pixel checks pass (7 of 7, run 52061446355).",
+      "caveat": "Virtual display only, no physical monitor; window 670 DIPs high (the runner's work area at 150%). Not measured at 175% or 200%, with Narrator, on a physical display, or with the 640 px tall window (not gated). The agent read the de-DE image; the translations are unreviewed AI drafts, so this shows layout, not translation quality.",
+      "date": "2026-12-27",
+      "source": "PRODUCT.md#150-scale-seven-language-confirm-form-at-683-dips-2026-12-27",
+      "public": false
     }
   ]
 }

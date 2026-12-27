@@ -1318,7 +1318,21 @@ The agent read four of the PNGs: narrow-683, the ar-SA confirm form at 683 DIPs,
 
 Not verified, and still open in checklist items 4 and 5:
 - 175% and 200% scale (the runner's largest mode allows 175%; 200% needs an owner's display, see "150% scale on the runner").
-- The seven-language confirm form at 683 DIPs wide at 150%. The 150% gate covers those languages at 720 DIPs only.
+- The seven-language confirm form at 683 DIPs wide at 150%: passes on the runner since 2026-12-27, see the last section.
 - Narrator, a physical display, and the translations and launch locales (checklist item 5 needs a person).
 
 Checks on this PC: `foundry validate` (20 apps); `tools/tests` 49 OK; `foundry affected --base origin/main` lists `file-organizer`; `foundry check file-organizer` exit 0: build 0 warnings and 0 errors, 155 core and 67 Windows tests pass (the Windows run took 5 min 14 s). The drives parse with 0 errors under Windows PowerShell 5.1. No UI drive ran on this PC, because the 150% gates change the display.
+
+## 150% scale: seven-language confirm form at 683 DIPs (2026-12-27)
+
+Checklist item 4 asks for the confirm form at 150% as well as 100%. The 150% gate covered the seven languages with long labels at 720 DIPs only. The 100% gates also run them at 683 DIPs, half of a 1366 px laptop screen (a snapped window). `tests/ui/dpi-scale-gates.ps1` now runs six 150% gates in one display change. The sixth, `long-labels-683`, runs `long-labels-locales.ps1 -Widths 683 -Height 670 -ScalePercent 150`: en-US, de-DE, el-GR, fr-FR, nl-NL, hi-IN and qps-ploc, each with the 139-character file name, at 683 × 670 DIPs on the 1920 × 1080 display at 150%. The checks are the 100% checks of `long-labels.ps1`, with every pixel threshold scaled: the title and the five values inside the scrolling panel, Confirm and Skip pinned below it and inside the form column, every control named, the results list at least 150 DIPs wide beside the form, the title on one line, the app's dpi (144 at 150%), and the two pixel checks on the window image. No app code changed.
+
+Result on GitHub's Windows runner (`ui-capture.yml`, published x64 exe, branch head b5de588):
+- [52061446355](https://github.com/streamentry/windows-foundry/actions/runs/52061446355), `dpi-scale-gates.ps1`: conclusion success, job 6 min 10 s, with `PASS: 150% gates on a 1920 x 1080 display (long-labels, long-labels-683, themes, keyboard-only, narrow-window, layout-rtl-cjk)`.
+  - long-labels-683: 7 of 7 languages pass, each `long-labels.json` with `passed: true` and no failure. Window 1024 x 1005 px, 144 dpi, the results list 288 px wide, the title 40 px tall (one line). The panel is 518 px high in six languages and 546 px in en-US.
+  - The other gates in the same run pass too: the seven-language confirm form at 720 x 670 DIPs (7 of 7), themes, keyboard-only, narrow-window and layout-rtl-cjk.
+- The agent read one capture, `long-labels-683/de-DE/683/confirm-de-de-683.png`, the longest labels in this gate. Every control is whole. The Total box shows 1234.56 in full, and Confirm and Skip sit on one row below the fields. The title is trimmed with an ellipsis (the full name is its accessible name and tooltip, as on 2026-12-22). The status line wraps to two lines and is not cut off. This is the agent's reading of the image, not a human review.
+
+Checks on this PC: `foundry validate` passes (20 apps); `tools/tests` 49 OK; the changed script parses with 0 errors under Windows PowerShell 5.1; `foundry check file-organizer` exit 0: build 0 warnings and 0 errors, 155 core and 67 Windows tests pass (the Windows run took 6 min 30 s). No UI drive ran on this PC, because the 150% gates change the display.
+
+Not verified, still open in checklist item 4: 175% and 200% scale (the runner's largest mode allows 175%), Narrator, a physical display, and windows 640 px tall, which are not gated (the owner accepted scrolling there on 2026-12-24).
