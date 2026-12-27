@@ -19,17 +19,23 @@ not a key press (the shared key map has no Alt+F4). Steps:
      (Get-FoundryAccessibilityIssues).
   7. Close the window with the app's own close and check that the process exits.
 
-Usage: powershell -File keyboard-only.ps1 -Exe <LocalAiWorkbench.App.exe> [-Out <folder>]
+-ScalePercent (150% gate) sets the display's DPI scale for the run and restores it. The app must report 96 x scale / 100
+dpi on its launch capture (launch.png), so a run on a display at another scale fails rather than testing the wrong size.
+dpi-scale-gates.ps1 runs it at 150% on a 1920 x 1080 display.
+
+Usage: powershell -File keyboard-only.ps1 -Exe <LocalAiWorkbench.App.exe> [-Out <folder>] [-ScalePercent 100]
 Writes keyboard-only.json and trace.log to <Out> (on GitHub Actions: ui-capture\local-ai-workbench\keyboard-only, which the
 workflow uploads) and prints the summary. Exit code 0 means every check passed.
 #>
 param(
   [Parameter(Mandatory)][string]$Exe,
-  [string]$Out = ''
+  [string]$Out = '',
+  [ValidateRange(100, 300)][int]$ScalePercent = 100
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
 Import-Module (Join-Path $repo 'tools\uitest\FoundryUi.psm1') -Force
+Import-Module (Join-Path $repo 'tools\uitest\FoundryDisplay.psm1') -Force
 if (-not $Out) {
   $Out = if ($env:GITHUB_ACTIONS) { Join-Path $repo 'ui-capture\local-ai-workbench\keyboard-only' } else { Join-Path ([IO.Path]::GetTempPath()) 'document-change-keyboard' }
 }
@@ -112,12 +118,20 @@ function Wait-Value($App, [string]$Id, [string]$Expected) {
 }
 
 $app = $null
+$previousScale = $null
 try {
+  if ($ScalePercent -ne 100) { $previousScale = Set-FoundryDpiScale -Percent $ScalePercent }
   $app = Start-FoundryApp -Exe $Exe
   Maximize-FoundryWindow -App $app
   Assert-FoundryForeground -App $app
   Start-Sleep -Milliseconds 500
   Write-Trace 'window ready'
+  # The app must be drawn at the requested scale (96 dpi x scale / 100); the launch capture is kept as evidence.
+  $launch = Save-FoundryWindowImage $app (Join-Path $Out 'launch.png')
+  $summary['scalePercent'] = $ScalePercent
+  $summary['dpi'] = $launch.Dpi
+  $expectedDpi = [int](96 * $ScalePercent / 100)
+  if ($launch.Dpi -ne $expectedDpi) { $problems.Add("the app reports $($launch.Dpi) dpi, not $expectedDpi for a $ScalePercent% display") }
 
   # 0. Launch focus.
   $launch = Add-Stop 'launch' $app
@@ -211,6 +225,9 @@ try {
   $problems.Add("drive error: $($_.Exception.Message)")
 } finally {
   if ($app) { Stop-FoundryApp -App $app }
+  if ($null -ne $previousScale) {
+    try { Set-FoundryDpiScale -Percent $previousScale | Out-Null } catch { $problems.Add("restoring the display scale failed: $($_.Exception.Message)") }
+  }
 }
 
 $summary['stops'] = $stops.ToArray()
