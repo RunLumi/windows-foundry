@@ -105,3 +105,29 @@ ROADMAP (Platform) lists this app among those whose fields are cut off at the de
 **Owner decision, not made here:** at the default size the first field (Previous version) is whole at 100% and 150%. The second field (New version) is reached by scrolling, as it was at 100% before this change. Showing both fields whole without scrolling would need about 212 DIPs for the fields row (two fields with headers), which at a 1:1 split with Results is about 683 DIPs of window height at 150%. That is taller than the 672 DIPs of work area on a 1920 x 1080 screen at 150% (the taskbar takes 72 px), so it would need smaller boxes or a layout change. That is a design decision for the owner.
 
 **Not verified:** a screen shorter than the 1080 px used here (the window is clamped to the work area, so the fields panel can be shorter than 110 DIPs; not measured); 200% scale (the runner's 1920 x 1080 mode allows 175% at most); light, dark and high contrast at 150% (the gate covers the default size only); ARM64; the installed MSIX package; a standard user; Narrator. The live Store version (1.0.0) does not include this change; a new package needs owner authorization.
+
+## Light, dark and high contrast at the default window size (2026-12-28)
+`tests/ui/themes.ps1` (new) drives the published x64 Native AOT exe at its default window size in six modes: Light, Dark, and each of Windows' four high contrast schemes (High Contrast Black, High Contrast White, High Contrast #1 and High Contrast #2). `tests/ui/dpi-scale-gates.ps1` runs it at 100% (`themes-100`) and at 150% (`themes-150`) on a 1920 x 1080 display, beside the default-window and keyboard gates. In every mode it checks:
+- the app reports 96 x scale / 100 dpi;
+- the window's visible frame (DWM) lies inside the work area;
+- Settings, Compare clauses, Cancel and the status line lie inside the window;
+- the fields panel is not scrolled, and Previous version is whole inside the panel and the window, at launch and after a line is typed into it (a box shorter than its 80 DIP minimum counts as clipped);
+- focus is in Previous version at launch and after typing, and no interactive control lacks an accessible name;
+- Light and Dark: the window follows the theme (median luminance above 0.75 in Light, below 0.25 in Dark);
+- high contrast: the scheme applied (the window and window text system colours equal the scheme's theme file), and the window has no off-palette pixels and no filled areas in another colour above 0.5%.
+
+The drive types only into Previous version. An earlier draft also typed into New version, which moved focus there and scrolled the fields panel: in the 150% light capture Previous version was partly out of view, and the containment check still passed (run [52144249880](https://github.com/RunLumi/windows-foundry/actions/runs/52144249880), head 3ad4b36). The check now measures at launch and after typing, and fails on a scrolled panel.
+
+**Verified** on GitHub's Windows runner (`ui-capture.yml`, dispatched with `dpi-scale-gates.ps1`, published x64 exe, head 8024f49): run [52144929128](https://github.com/RunLumi/windows-foundry/actions/runs/52144929128) passed all five gates, including both theme gates, in 103 s. Measured in DIP (the window is the DWM frame):
+- 100%: the Light and Dark windows measure 946 x 653, the high contrast windows 960 x 660. Previous version is 107 DIP tall, from 333 to 440; the fields panel runs from 333 to 464 (131 DIP). Not scrolled at launch or after typing.
+- 150%: the Light and Dark windows measure 948 x 654, the high contrast windows 960 x 660. Previous version is 106.6 DIP tall, from 150.7 to 257.3; the fields panel runs from 150.7 to 282.7 (132 DIP). Not scrolled.
+- Light median luminance 1.0; Dark 0.059.
+- High contrast, both scales: every scheme applied; off-palette pixels are 0.02% of the window (limit 0.5%); filled areas in another colour are 0% at 100% and 0.001% at 150% (14 pixels of #FAFAFA).
+- Launch focus and focus after typing: Previous version in all six modes at both scales; no control without an accessible name.
+
+**Not verified:** 200% scale (the runner's 1920 x 1080 mode allows 175% at most); a screen shorter than 1080 px; Narrator; ARM64; the installed MSIX package; a standard user; people who use high contrast. The live Store version (1.0.0) does not include this change; a new package needs owner authorization.
+
+**Findings for owner review:**
+1. At the default size New version is reached by scrolling: its header shows, but its box is below the visible part of the fields panel at both scales (the 150% light capture shows it). This is the 2026-12-27 layout decision, which this drive does not change.
+2. In High Contrast Black some text sits on a gray box that the window does not have: the title, the description, the field labels, the Results label and the status line (150% capture). The text stays readable, and the palette check passes because the gray is the system window colour (#202020). The cause, a text background in the XAML or the template, was not checked.
+3. `file-organizer`'s `tests/ui/themes.ps1` keeps its own copy of the high contrast helpers. `tools/uitest/FoundryContrast.psm1` is the shared copy used here; moving that drive onto it is a separate change.

@@ -59,6 +59,22 @@
       "date": "2026-12-27",
       "source": "PRODUCT.md#default-window-size-and-150-scale-2026-12-27",
       "public": false
+    },
+    {
+      "id": "themes-default-size-100-percent",
+      "result": "At 100%, the published x64 build at its default window size passed Light, Dark and the four high contrast schemes (run 52144929128, 2026-12-28): Previous version whole in an unscrolled panel at launch and after typing, focus in it, every control named, Light median luminance 1.0 and Dark 0.059, off-palette pixels 0.02% of the window in each high contrast scheme (limit 0.5%).",
+      "caveat": "One GitHub Windows runner (a virtual machine), x64 only, one line typed into Previous version. Geometry from UI Automation and the DWM frame; colours checked against system colours only. Not verified: 200% scale, a screen shorter than 1080 px, Narrator, ARM64, the installed package, a standard user. New version needs scrolling at this size (owner decision). 1920 x 1080 at 100%.",
+      "date": "2026-12-28",
+      "source": "PRODUCT.md#light-dark-and-high-contrast-at-the-default-window-size-2026-12-28",
+      "public": false
+    },
+    {
+      "id": "themes-default-size-150-percent",
+      "result": "At 150%, the published x64 build at its default window size passed the same Light, Dark and high contrast checks (run 52144929128, 2026-12-28): Previous version whole in an unscrolled panel at launch and after typing, focus in it, every control named, Light median luminance 1.0 and Dark 0.059, off-palette pixels 0.02% of the window in each high contrast scheme (limit 0.5%).",
+      "caveat": "One GitHub Windows runner (a virtual machine), x64 only, one line typed into Previous version. Geometry from UI Automation and the DWM frame; colours checked against system colours only. Not verified: 200% scale, a screen shorter than 1080 px, Narrator, ARM64, the installed package, a standard user. New version needs scrolling at this size (owner decision). 1920 x 1080 at 150% (144 dpi).",
+      "date": "2026-12-28",
+      "source": "PRODUCT.md#light-dark-and-high-contrast-at-the-default-window-size-2026-12-28",
+      "public": false
     }
   ]
 }
