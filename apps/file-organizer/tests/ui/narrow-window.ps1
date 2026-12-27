@@ -20,18 +20,25 @@ After every key press focus must be inside the app on a named, enabled control. 
 Needs an interactive, unlocked desktop that nobody is using (the app window must be in the foreground; the script
 refuses to send a key otherwise). Restores supplier-memory.tsv if a run changed it.
 
-Usage: pwsh -File narrow-window.ps1 -Exe <FileOrganizer.App.exe> [-Out <folder>] [-Widths 683,500] [-Height 720]
+-Widths and -Height are DIPs. -ScalePercent (checklist 4, 150%) sets the display's DPI scale for the run and restores it;
+each window is then sized to the same DIPs in physical pixels, and its top left is the work area's top left, so the window
+stays above the taskbar. dpi-scale-gates.ps1 changes the display mode too and calls this with -ScalePercent 150 -Height 670
+(the work area is 1008 physical pixels high at 150% on a 1920 x 1080 display, so 670 DIPs fit).
+Usage: pwsh -File narrow-window.ps1 -Exe <FileOrganizer.App.exe> [-Out <folder>] [-Widths 683,500] [-Height 720] [-ScalePercent 100]
 Exit code 0 means every check passed; the summary is written to <Out>\narrow-window.json.
 #>
 param(
   [Parameter(Mandatory)][string]$Exe,
   [string]$Out = $(if ($env:GITHUB_WORKSPACE) { Join-Path $env:GITHUB_WORKSPACE 'ui-capture\file-organizer\narrow-window' } else { Join-Path ([IO.Path]::GetTempPath()) 'invoice-narrow-window-ui' }),
   [int[]]$Widths = @(683, 500),
-  [int]$Height = 720
+  [int]$Height = 720,
+  [ValidateRange(100, 300)][int]$ScalePercent = 100
 )
 $ErrorActionPreference = 'Stop'
+$scale = $ScalePercent / 100.0   # DIPs to physical pixels (a name other than $f: the focus variables below use $f)
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
 Import-Module (Join-Path $repo 'tools\uitest\FoundryUi.psm1') -Force
+Import-Module (Join-Path $repo 'tools\uitest\FoundryDisplay.psm1') -Force
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Exe = (Resolve-Path $Exe).Path
 $sha = [Security.Cryptography.SHA256]::Create()
@@ -133,7 +140,9 @@ function Use-Command([string]$id) {
 
 $result = 'failed'; $failure = $null; $widthResults = [Collections.Generic.List[object]]::new()
 $sandboxes = [Collections.Generic.List[string]]::new(); $journals = [Collections.Generic.List[string]]::new()
+$previousScale = $null
 try {
+  if ($ScalePercent -ne 100) { $previousScale = Set-FoundryDpiScale -Percent $ScalePercent }
   foreach ($width in $Widths) {
     # A fresh inbox per width: three labeled invoices (no typing needed in the form).
     $sandbox = Join-Path ([IO.Path]::GetTempPath()) ('invoice-narrow-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -155,7 +164,9 @@ try {
     Assert-FoundryForeground $script:app
     $wp = $script:app.Window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern)
     $wp.SetWindowVisualState([Windows.Automation.WindowVisualState]::Normal)
-    $script:app.Window.GetCurrentPattern([Windows.Automation.TransformPattern]::Pattern).Resize($width, $Height)
+    $transform = $script:app.Window.GetCurrentPattern([Windows.Automation.TransformPattern]::Pattern)
+    if ($ScalePercent -ne 100) { $work = [FoundryUi.Display]::WorkArea(); $transform.Move($work[0], $work[1]) }
+    $transform.Resize([int][math]::Round($width * $scale), [int][math]::Round($Height * $scale))
     Start-Sleep -Milliseconds 800
     Assert-FoundryForeground $script:app
     $actual = [int]$script:app.Window.Current.BoundingRectangle.Width
@@ -250,6 +261,8 @@ try {
       if ((Key-Of $f) -ne $script:more) { throw "At $width px Escape in the overflow menu left focus on '$($f.Name)'" }
     }
     $shot = Save-FoundryWindowImage $script:app (Join-Path $Out "narrow-$width.png")
+    $expectedDpi = [int](96 * $ScalePercent / 100)
+    if ($shot.Dpi -ne $expectedDpi) { throw "At $width px the app reports $($shot.Dpi) dpi, not $expectedDpi for a $ScalePercent% display" }
     $issues = @(Get-FoundryAccessibilityIssues $script:app)
     if ($issues.Count) { throw "Unnamed controls at $width px: $(($issues | ForEach-Object { "$($_.Type) $($_.AutomationId)" }) -join ', ')" }
     $widthResults.Add([ordered]@{ width = $width; windowWidth = $actual; overflow = $overflow; more = $script:more; menu = $menu; image = $shot.Path })
@@ -267,11 +280,12 @@ try {
     ($null -ne $memoryBefore -and $null -ne $memoryAfter -and [Convert]::ToBase64String($memoryBefore) -eq [Convert]::ToBase64String($memoryAfter)))
   if ($memoryChanged) { if ($null -eq $memoryBefore) { Remove-Item -LiteralPath $memory -Force } else { [IO.File]::WriteAllBytes($memory, $memoryBefore) } }
   [ordered]@{
-    result = $result; failure = $failure; widths = $widthResults; keystrokes = $script:keys; exe = $Exe; supplierMemoryChanged = $memoryChanged
+    result = $result; failure = $failure; widths = $widthResults; keystrokes = $script:keys; exe = $Exe; supplierMemoryChanged = $memoryChanged; scalePercent = $ScalePercent
     os = [Environment]::OSVersion.VersionString; ranAt = (Get-Date).ToString('o'); steps = $log
   } | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 (Join-Path $Out 'narrow-window.json')
   if ($result -eq 'passed') {
     foreach ($p in @($journals) + @($sandboxes)) { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue }
   } else { Write-Host "Kept for inspection: $($sandboxes -join ', ')" }
+  if ($null -ne $previousScale) { Set-FoundryDpiScale -Percent $previousScale | Out-Null }
 }
 if ($result -ne 'passed') { exit 1 }

@@ -387,6 +387,22 @@
       "date": "2026-12-27",
       "source": "PRODUCT.md#150-scale-light-dark-high-contrast-and-keyboard-only-2026-12-27",
       "public": false
+    },
+    {
+      "id": "dpi-150-narrow-window",
+      "result": "On GitHub's runner at 150% scale (1920 x 1080 display, 144 dpi), the published x64 app passes the narrow-window drive at 683 and 500 DIPs wide (1024 and 750 physical pixels): the command bar and its overflow menu, filing, the handoff save and undo, by real key presses, with focus on a named control after each step (run 52036869387).",
+      "caveat": "Virtual display only, no physical monitor. Window 670 DIPs high (the runner's work area at 150%). Not measured at 175% or 200%, with Narrator, or on a physical display.",
+      "date": "2026-12-27",
+      "source": "PRODUCT.md#150-scale-narrow-window-right-to-left-and-cjk-2026-12-27",
+      "public": false
+    },
+    {
+      "id": "dpi-150-right-to-left-and-cjk-layout",
+      "result": "On GitHub's runner at 150% scale (144 dpi), the confirm form at 720, 683 and 1024 DIPs wide and the main window at 1024 DIPs wide, all 670 DIPs high, pass in ar-SA, he-IL, ja-JP, ko-KR, zh-CN and zh-TW: every control is named and inside its window (run 52036869387; the 100% layout gates, run 52037686614).",
+      "caveat": "Geometry, name and pixel checks only; the agent read four screenshots, which is not a review of the translations. Virtual display only. Not measured at 175% or 200%, with Narrator, or on a physical display.",
+      "date": "2026-12-27",
+      "source": "PRODUCT.md#150-scale-narrow-window-right-to-left-and-cjk-2026-12-27",
+      "public": false
     }
   ]
 }
