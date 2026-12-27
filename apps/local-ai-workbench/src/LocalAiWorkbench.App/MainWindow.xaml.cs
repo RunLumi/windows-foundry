@@ -12,13 +12,16 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         Foundry.UsageStatistics.Bind(ShareUsageToggle);
         Closed += (_, _) => operation?.Cancel();
-        // Keyboard users start in the first field, not on the unnamed window root.
-        Activated += (_, _) =>
-        {
-            if (startedInFirstField) return;
-            startedInFirstField = true;
-            Before.Focus(FocusState.Programmatic);
-        };
+        // Keyboard users start in the first field, not on the unnamed window root. Focus is set once, when the field
+        // is loaded or the window is first activated, whichever comes first with a field ready to take it.
+        Before.Loaded += (_, _) => FocusFirstField();
+        Activated += (_, _) => FocusFirstField();
+    }
+
+    private void FocusFirstField()
+    {
+        if (startedInFirstField) return;
+        startedInFirstField = Before.Focus(FocusState.Programmatic);
     }
 
     private void CancelClicked(object sender, RoutedEventArgs e) => operation?.Cancel();

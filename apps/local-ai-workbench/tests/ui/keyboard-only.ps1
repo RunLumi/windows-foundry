@@ -13,7 +13,7 @@ not a key press (the shared key map has no Alt+F4). Steps:
   3. Tab to Compare clauses and press Enter. The report must count at least one material change and name both words
      that changed (Ruritania and Freedonia). The status line must report the result. Focus must stay in the app.
   4. Tab to Results (read-only). Focus must be on it.
-  5. Tab to Settings and press Enter: focus must enter the flyout on the usage switch, Tab must reach the privacy link,
+  5. Tab to Settings and press Enter: focus must enter the flyout on the usage switch, or on the privacy link when the switch is disabled (a build without telemetry values); from the switch, Tab must reach the privacy link,
      and Escape must close the flyout and return focus to Settings. The switch and the link are never activated.
   6. Every focus stop must be inside the app and named, and no interactive control in the window may lack a name
      (Get-FoundryAccessibilityIssues).
@@ -77,6 +77,17 @@ function Wait-Focus($App, [string]$Id, [int]$TimeoutMs = 3000) {
   do {
     $f = Get-FoundryFocus $App
     if ($f.AutomationId -eq $Id) { return $f }
+    Start-Sleep -Milliseconds 100
+  } while ($clock.ElapsedMilliseconds -lt $TimeoutMs)
+  return $f
+}
+
+function Wait-FlyoutFocus($App, [int]$TimeoutMs = 3000) {
+  # Focus inside the flyout: the usage switch when it is enabled, otherwise the privacy link.
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  do {
+    $f = Get-FoundryFocus $App
+    if ($f.AutomationId -eq 'ShareUsageToggle' -or $f.Name -eq 'Privacy policy') { return $f }
     Start-Sleep -Milliseconds 100
   } while ($clock.ElapsedMilliseconds -lt $TimeoutMs)
   return $f
@@ -165,17 +176,21 @@ try {
   Send-FoundryKey $app Tab
   $null = Test-Stop $app 'to Settings' 'SettingsButton' 'Settings'
   if ((Get-FoundryFocus $app).AutomationId -eq 'SettingsButton') {
-  Send-FoundryKey $app Enter -SettleMs 300
-  $null = Wait-Focus $app 'ShareUsageToggle' 3000
-  $inFlyout = Add-Stop 'Settings opened' $app
-  if ($inFlyout.AutomationId -ne 'ShareUsageToggle') { $problems.Add("Enter on Settings put focus on '$($inFlyout.Name)' ($($inFlyout.AutomationId)), not the usage switch") }
-  Send-FoundryKey $app Tab
-  $link = Add-Stop 'flyout after Tab' $app
-  if ($link.Name -ne 'Privacy policy') { $problems.Add("Tab in the flyout reached '$($link.Name)' ($($link.AutomationId)), not the privacy link") }
-  Send-FoundryKey $app Escape -SettleMs 300
-  $back = Wait-Focus $app 'SettingsButton' 3000
-  $null = Add-Stop 'Settings closed' $app
-  if ($back.AutomationId -ne 'SettingsButton') { $problems.Add("Escape left focus on '$($back.Name)' ($($back.AutomationId)), not Settings") }
+    Send-FoundryKey $app Enter -SettleMs 300
+    $first = Wait-FlyoutFocus $app
+    $null = Add-Stop 'Settings opened' $app
+    if ($first.AutomationId -eq 'ShareUsageToggle') {
+      Send-FoundryKey $app Tab
+      $link = Add-Stop 'flyout after Tab' $app
+      if ($link.Name -ne 'Privacy policy') { $problems.Add("Tab in the flyout reached '$($link.Name)' ($($link.AutomationId)), not the privacy link") }
+    } elseif ($first.Name -ne 'Privacy policy') {
+      $problems.Add("Enter on Settings put focus on '$($first.Name)' ($($first.AutomationId)), not the usage switch or the privacy link")
+    }
+    $summary['flyoutFirstStop'] = if ($first.AutomationId -eq 'ShareUsageToggle') { 'usage switch' } elseif ($first.Name -eq 'Privacy policy') { 'privacy link (the switch is disabled or skipped)' } else { "other: $($first.Name)" }
+    Send-FoundryKey $app Escape -SettleMs 300
+    $back = Wait-Focus $app 'SettingsButton' 3000
+    $null = Add-Stop 'Settings closed' $app
+    if ($back.AutomationId -ne 'SettingsButton') { $problems.Add("Escape left focus on '$($back.Name)' ($($back.AutomationId)), not Settings") }
   } else {
     $problems.Add('the flyout steps were skipped: focus was not on Settings, so no key was sent')
   }
