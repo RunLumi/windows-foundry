@@ -27,7 +27,7 @@ Show what really changed between two versions of a contract or policy, citing th
 
 | Tool | Material edits flagged | Cited at the edited clause | False alarms on noise-only cases | What the reviewer reads |
 |---|---|---|---|---|
-| **Document Change Evidence** (real UI via `drive-doc.ps1`) | **50/50** | **50/50** | **0/50** | 55 findings (the 5 extras are the planted instructions, a real added sentence) |
+| **Document Change Evidence** (real UI via `drive-doc.ps1`, not in this repository: see the findings of 2026-12-27) | **50/50** | **50/50** | **0/50** | 55 findings (the 5 extras are the planted instructions, a real added sentence) |
 | WinMerge 2.16.60.2 (ignore whitespace, blank lines, case and line endings; `compare-winmerge.ps1`) | 50/50 | not by clause | 50/50 (all five noise kinds) | 885 differing lines |
 | `git diff --word-diff` 2.56.1 (best of 4 git modes) | 50/50 | not by clause | 40/50 (move, quotes, numbering, hyphen) | 583 changed lines |
 | `git diff` / `git diff -w` | 50/50 | not by clause | 50/50 | 2,529 / 2,489 changed lines |
@@ -60,3 +60,26 @@ Findings for owner review:
 1. Each usage batch carries a random install identifier (UUID v4, one per install; [telemetry.md](../../docs/agents/telemetry.md)). The live listing's privacy text does not name it. Invoice Inbox's listing review raised the same question ([en-US listing](../file-organizer/store/listing/en-US.md), "Device or other identifiers"). Owner decision; the live text is unchanged in this run.
 2. The batch carried two `session_start` events and one `session_end` for one launch. Invoice Inbox's release-candidate run shows the same pattern (5 and 4 for 4 launches). This is outside the upload claim and was not investigated; it is shared telemetry behavior to check in `libs/Foundry.Telemetry`.
 3. The live "never uploaded" sentence now has recorded evidence for the tested scope. The owner decides whether to keep the wording as it is.
+
+## Keyboard-only core task (2026-12-27)
+`tests/ui/keyboard-only.ps1` drives the published x64 Native AOT exe with key presses only (Tab, Shift+Tab, Enter, Escape and typed text). UI Automation reads which element has focus, the result and the status line, and lists controls without a name. The window closes with the app's own close, not a key press. The drive checks:
+- Launch focus is on Previous version, the first field.
+- Tab from Previous version goes to New version, Compare clauses, Results, Settings and back to Previous version; Shift+Tab goes back the same way (a closed loop).
+- Both versions are typed and each box holds exactly what was typed.
+- Compare clauses, reached by Tab, runs on Enter. The report counts at least one material change and names both changed words (Ruritania, Freedonia); the status line reports the result; focus stays in the app.
+- Settings opens on Enter. The usage switch is disabled in a build without telemetry values, so focus starts on the privacy link there; Escape returns focus to Settings. Neither control is activated.
+- No interactive control in the window lacks an accessible name (`Get-FoundryAccessibilityIssues`), and every focus stop the drive reached is named.
+
+**Verified** on GitHub's Windows runner (`ui-capture.yml`, published x64 exe, window maximized at 96 dpi): run [52088487251](https://github.com/RunLumi/windows-foundry/actions/runs/52088487251) on `63686dd` passed with no problem; the drive took about 6 s. Its summary (`keyboard-only/keyboard-only.json`) and trace are in the run's `ui-capture-local-ai-workbench` artifact. The focus-on-compare capture shows the focus ring on Compare clauses.
+
+**Defects the drive found, fixed in this change** (`MainWindow.xaml.cs`):
+1. Focus left Compare clauses after Enter. The button was disabled while the comparison ran, and a disabled button loses keyboard focus, so Tab started from Results. The button now stays enabled; the running check (`operation`) already stops a second run.
+2. Launch focus was on the window root, an unnamed pane. Focus now goes to Previous version when that field loads or the window first activates. One attempt on activation alone did not take on the runner (run 52088052040), so focus is set when the field is ready and is not set again later.
+
+**Drive history, kept for the record:** run 52086929162 stopped in the drive's own summary code (PowerShell does not allow `@()` around a list of objects here, "Argument types do not match"), so no result was written; fixed in b46a473 with `ToArray()`. Run 52087606473 wrote a summary with six problems: the two defects above and Settings steps that ran after the focus had already moved, one of which sent an Enter into Previous version (the drive now sends no flyout key unless focus is on Settings). Run 52088052040 still had launch focus on the window root, and its flyout check expected the usage switch, which is disabled in this build. Run 52088487251 passed.
+
+**Not verified:** ARM64, the installed MSIX package, a standard user, Narrator's speech, 150% and 200% scale (ROADMAP: at the default window size some fields are cut off at 150%), the other high contrast schemes, a flyout with an enabled usage switch (the drive never changes that switch), and people who use the keyboard. The drive judges focus order and names; focus visibility was checked on one capture only.
+
+**Findings for owner review:**
+1. The 2026-12-16 measurement (100 synthetic contract pairs, above) names `drive-doc.ps1` as its real-UI driver. That script is not in this repository, so the measurement cannot be re-run from it. The owner decides whether to commit the script or to keep the measurement with that caveat.
+2. The release gate's "UIA drive: 0 unnamed buttons or text boxes" is now checked on every run of this drive, through the same name check.
