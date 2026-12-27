@@ -1297,3 +1297,28 @@ Findings, not fixed:
 Not verified: 175% and 200% scale (the runner's largest mode allows 175%; 200% needs a display that allows it, see the section above), Narrator, and a physical display.
 
 Checks on this PC: `foundry validate` (20 apps); `tools/tests` 49 OK; `foundry check file-organizer`: build 0 warnings and 0 errors, 155 core and 67 Windows tests pass; the changed scripts and module parse with 0 errors under Windows PowerShell 5.1.
+
+## 150% scale: narrow window, right-to-left and CJK (2026-12-27)
+
+Checklist item 4 asks for the layouts at 150% as well as 100%. `tests/ui/dpi-scale-gates.ps1` now runs five 150% gates in one display change (1920 x 1080 at 150%, both restored afterwards). Two gates are new:
+- `narrow-window.ps1 -ScalePercent 150 -Height 670`: the 683 and 500 DIPs windows (1024 and 750 physical pixels wide), with real key presses. Per width it records which commands are in the command bar and which in the overflow menu, files invoices, saves the handoff, undoes, and walks the overflow menu. The checks are the 100% ones.
+- `layout-rtl-cjk.ps1 -ScalePercent 150 -FormHeight 670 -WideHeight 670`: the confirm form at 720, 683 and 1024 DIPs wide and the main window at 1024 DIPs wide, in ar-SA, he-IL, ja-JP, ko-KR, zh-CN and zh-TW. The checks are the 100% ones: geometry, accessible names, the pinned-row pixel checks, and the window bounds.
+
+Both drives take their sizes in DIPs and resize the window in physical pixels, with the same `-ScalePercent` option as `long-labels.ps1`. Each checks that the app reports the scale's dpi (144 at 150%). The height is 670 DIPs because the runner's work area at 150% is 1008 physical pixels (1080 less the taskbar). The window starts at the work area's top left, so 670 DIPs (1005 px) stays above the taskbar. The 100% defaults (720 and 800 DIPs) are unchanged.
+
+Result on GitHub's Windows runner (`ui-capture.yml`, published x64 exe, head eee468f):
+- [52036869387](https://github.com/streamentry/windows-foundry/actions/runs/52036869387), `dpi-scale-gates.ps1`: exit 0 in 216.7 s, with `PASS: 150% gates on a 1920 x 1080 display (long-labels, themes, keyboard-only, narrow-window, layout-rtl-cjk)`.
+  - narrow-window, 683 DIPs (window 1024 px): the bar holds Invoices, FileInvoices, Handoff and Export; Scan, Move and Recovery sit in the overflow menu. After filing and after the handoff save, focus is on the handoff command. After undo, focus is on the More button, and the overflow menu reaches Scan and Recovery, with Escape back on More.
+  - narrow-window, 500 DIPs (window 750 px): Export moves into the overflow menu too, and every step passes the same way.
+  - layout-rtl-cjk: 18 confirm forms (six languages at 720, 683 and 1024 DIPs wide, each 670 DIPs high) and six main windows pass. Every control is named and inside its window, and the app reports 144 dpi in each run.
+  - The other 150% gates pass in the same run: the seven-language confirm form at 720 x 670 DIPs, themes (6 of 6 modes at 144 dpi), and keyboard-only.
+- [52037686614](https://github.com/streamentry/windows-foundry/actions/runs/52037686614), `layout-gates.ps1` at 100% (a regression check, because the shared drives changed): exit 0 in 273.9 s, `PASS: layout gates`, and no FAIL line. Its narrow-window and layout-rtl-cjk drives run at 100% as before.
+
+The agent read four of the PNGs: narrow-683, the ar-SA confirm form at 683 DIPs, the ar-SA main window, and the zh-CN confirm form at 683 DIPs. Every label is whole inside its button, and in ar-SA the help text scrolls under the pinned row, as the design allows. The bottom status line wraps onto a second line in ar-SA at 683 DIPs; it is not cut off. This is the agent's reading of the images, not a human review.
+
+Not verified, and still open in checklist items 4 and 5:
+- 175% and 200% scale (the runner's largest mode allows 175%; 200% needs an owner's display, see "150% scale on the runner").
+- The seven-language confirm form at 683 DIPs wide at 150%. The 150% gate covers those languages at 720 DIPs only.
+- Narrator, a physical display, and the translations and launch locales (checklist item 5 needs a person).
+
+Checks on this PC: `foundry validate` (20 apps); `tools/tests` 49 OK; `foundry affected --base origin/main` lists `file-organizer`; `foundry check file-organizer` exit 0: build 0 warnings and 0 errors, 155 core and 67 Windows tests pass (the Windows run took 5 min 14 s). The drives parse with 0 errors under Windows PowerShell 5.1. No UI drive ran on this PC, because the 150% gates change the display.
