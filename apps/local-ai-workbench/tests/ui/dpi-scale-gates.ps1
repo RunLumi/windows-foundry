@@ -3,8 +3,10 @@ Document Change Evidence at 100% and 150% scale, for the UI capture workflow (RO
 default window size, seen at 150%). The workflow runs one drive per dispatch, so this script runs the gates in order, each
 in its own folder under -Out, and fails if any gate fails:
   default-window-100  the default window size at 100% (default-window.ps1; the runner's own scale, no display change)
+  themes-100          light, dark and the four high contrast schemes at the default size, at 100% (themes.ps1)
   default-window-150  the default window size at 150% (default-window.ps1 -ScalePercent 150)
   keyboard-only-150   the keyboard-only core task, maximized, at 150% (keyboard-only.ps1 -ScalePercent 150)
+  themes-150          light, dark and the four high contrast schemes at the default size, at 150% (themes.ps1 -ScalePercent 150)
 The 100% and 150% gates each run on a 1920 x 1080 display: the mode is changed for the block and restored afterwards,
 even when a gate fails. Every gate runs even when an earlier one fails. Exit code 0 means every gate passed.
 
@@ -30,10 +32,12 @@ function Invoke-Gate([string]$Name, [string]$Script, [string[]]$Arguments) {
 
 Invoke-FoundryAtDisplayScale -Width 1920 -Height 1080 -Percent 100 -ScriptBlock {
   Invoke-Gate 'default-window-100' 'default-window.ps1' @('-ScalePercent', '100')
+  Invoke-Gate 'themes-100' 'themes.ps1' @('-ScalePercent', '100')
 }
 Invoke-FoundryAtDisplayScale -Width 1920 -Height 1080 -Percent 150 -ScriptBlock {
   Invoke-Gate 'default-window-150' 'default-window.ps1' @('-ScalePercent', '150')
   Invoke-Gate 'keyboard-only-150' 'keyboard-only.ps1' @('-ScalePercent', '150')
+  Invoke-Gate 'themes-150' 'themes.ps1' @('-ScalePercent', '150')
 }
 if ($failed.Count) { throw "Document Change Evidence scale gates failed: $($failed -join ', ')" }
-Write-Host 'PASS: scale gates at 100% and 150% on a 1920 x 1080 display (default-window-100, default-window-150, keyboard-only-150)'
+Write-Host 'PASS: scale gates at 100% and 150% on a 1920 x 1080 display (default-window-100, themes-100, default-window-150, keyboard-only-150, themes-150)'

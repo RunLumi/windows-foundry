@@ -205,6 +205,45 @@ function Restore-FoundryAppTheme {
   else { Set-ItemProperty -Path $key -Name AppsUseLightTheme -Value $Previous -Type DWord }
 }
 
+function Get-FoundryElementBox {
+  <# An element's bounding rectangle in physical pixels: Left, Top, Right, Bottom, and Empty when it has no bounds. #>
+  param([Parameter(Mandatory)]$Element)
+  $r = $Element.Current.BoundingRectangle
+  [pscustomobject]@{ Left = $r.Left; Top = $r.Top; Right = $r.Right; Bottom = $r.Bottom; Empty = $r.IsEmpty }
+}
+
+function Get-FoundryWindowFrame {
+  <# The visible window in physical pixels: its DWM extended frame, which leaves out the invisible resize border that
+     GetWindowRect includes. Same rectangle as Get-FoundryElementBox, so both work with Test-FoundryBoxInside. #>
+  param([Parameter(Mandatory)]$App)
+  $hwnd = [IntPtr]$App.Window.Current.NativeWindowHandle
+  $v = [FoundryUi.Native+RECT]::new()
+  if ([FoundryUi.Native]::DwmGetWindowAttribute($hwnd, 9, [ref]$v, 16) -ne 0) { throw 'DwmGetWindowAttribute failed' }
+  [pscustomobject]@{ Left = $v.Left; Top = $v.Top; Right = $v.Right; Bottom = $v.Bottom; Empty = $false }
+}
+
+function Test-FoundryBoxInside {
+  <# True when a box lies fully inside a container (either may come from Get-FoundryElementBox or Get-FoundryWindowFrame).
+     TolerancePx allows for rounding. An empty box is never inside. #>
+  param([Parameter(Mandatory)]$Box, [Parameter(Mandatory)]$Container, [int]$TolerancePx = 2)
+  if ($Box.Empty -or $Container.Empty) { return $false }
+  return ($Box.Left -ge ($Container.Left - $TolerancePx)) -and ($Box.Right -le ($Container.Right + $TolerancePx)) -and
+    ($Box.Top -ge ($Container.Top - $TolerancePx)) -and ($Box.Bottom -le ($Container.Bottom + $TolerancePx))
+}
+
+function Get-FoundryScrollAncestor {
+  <# The nearest ancestor of an element that scrolls (it supports ScrollPattern), or $null. The element itself is not checked. #>
+  param([Parameter(Mandatory)]$Element)
+  $walker = [Windows.Automation.TreeWalker]::ControlViewWalker
+  $node = $walker.GetParent($Element)
+  while ($node -and $node.Current.ControlType.ProgrammaticName -ne 'ControlType.Window') {
+    $pattern = $null
+    if ($node.TryGetCurrentPattern([Windows.Automation.ScrollPattern]::Pattern, [ref]$pattern)) { return $node }
+    $node = $walker.GetParent($node)
+  }
+  return $null
+}
+
 # Real keyboard input (SendInput), for keyboard-only drives. Every call first checks that the app's window is in the
 # foreground, so keystrokes never land in another program.
 Add-Type -Namespace FoundryUi -Name Keys -MemberDefinition @'
@@ -299,4 +338,5 @@ function Get-FoundryFocus {
 
 Export-ModuleMember -Function Start-FoundryApp, Stop-FoundryApp, Find-FoundryElement, Set-FoundryValue, Get-FoundryValue,
   Invoke-FoundryButton, Wait-FoundryText, Get-FoundryAccessibilityIssues, Save-FoundryWindowImage, Set-FoundryAppTheme, Restore-FoundryAppTheme,
-  Assert-FoundryForeground, Send-FoundryKey, Send-FoundryText, Get-FoundryFocus, Maximize-FoundryWindow, Close-FoundryApp, Wait-FoundryEnabled
+  Assert-FoundryForeground, Send-FoundryKey, Send-FoundryText, Get-FoundryFocus, Maximize-FoundryWindow, Close-FoundryApp, Wait-FoundryEnabled,
+  Get-FoundryElementBox, Get-FoundryWindowFrame, Test-FoundryBoxInside, Get-FoundryScrollAncestor
