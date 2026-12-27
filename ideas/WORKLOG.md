@@ -858,3 +858,13 @@ Entry format:
 - Store: `local-ai-workbench` (Document Change Evidence) is Live per the tracker (since 2026-12-24, Store ID `9P64947KZWXN`). Not re-checked in Partner Center; no Store step taken; no listing change.
 - Owner action needed: (1) Partner Center: Invoice Inbox's certification result and vetting (the tracker reads vetting as Pending on 2026-12-23); (2) the 2026-12-16 measurement names `drive-doc.ps1`, which is not in the repository: commit the script or say where it lives, so the measurement can be re-run (PRODUCT.md findings); (3) a Narrator run of Document Change Evidence's core task (needs a person; the keyboard drive covers the focus order and names only); (4) carried forward: the "never uploaded" wording and the install-identifier declaration (2026-12-26 entries), whether the MSIX undo journal may live in the package's `LocalCache`, and whether undo should remove the empty category folders it creates; (5) optional: switch the main checkout's `origin` to HTTPS and commit or discard its `site/i18n-batch1` work.
 - Next run: Document Change Evidence at 150% scale: the ROADMAP P0 item says some of its fields are cut off at the default window size at 150%. Run the keyboard drive and a fields-in-window check through a 150% wrapper (`Invoke-FoundryAtDisplayScale`, as `dpi-scale.ps1` does), record the result, then the light, dark and high contrast captures.
+
+## 2026-12-27 16:40 (local) — correction — DONE (follow-up PR, merge state below)
+- Correction to the 16:11 entry (PR #133): run 52087606473 wrote seven problems, not six. Its `keyboard-only.json` lists launch focus on the unnamed window root, the Compare clauses focus step, the Results and Settings steps that followed from it, the Settings flyout steps, and the unnamed launch stop. The run's result (failed) and the fixes are unchanged. PRODUCT.md is corrected in the follow-up PR; the 16:11 entry stays as written.
+- Ideas considered: none; a correction only.
+- MAU reasoning: unchanged. Hypothesis.
+- Work: PRODUCT.md, the count in the drive history. No app, test or tracker change.
+- PR: the pull request from branch `idea-loop/2026-12-27-keyboard-count` (its link and merge state are in that PR); merged by this run once `Foundry required` was green (merge commit). If this line is on main, the merge happened.
+- Store: `local-ai-workbench` is Live per the tracker; no Store step taken.
+- Owner action needed: none new; the owner items in the 16:11 entry stand.
+- Next run: unchanged (the 16:11 entry's next step: Document Change Evidence at 150% scale).
