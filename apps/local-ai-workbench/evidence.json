@@ -31,9 +31,33 @@
     {
       "id": "keyboard-only-core-task",
       "result": "On GitHub's Windows runner the published x64 build passed a keyboard-only drive (run 52088487251, 2026-12-27): focus starts in Previous version, Tab order is a closed loop, Compare clauses runs on Enter and reports the changed words, Settings opens and Escape returns focus, and every control is named.",
-      "caveat": "One runner (a virtual machine), x64 only, one maximized window at 96 dpi, one flow. The usage switch is disabled without telemetry values, so the flyout check starts on the privacy link. Not verified: ARM64, the installed package, a standard user, Narrator, 150% and 200% scale, other high contrast schemes, keyboard users.",
+      "caveat": "One runner (a virtual machine), x64 only, one maximized window at 96 dpi, one flow. The usage switch is disabled without telemetry values, so the flyout check starts on the privacy link. Not verified: ARM64, the installed package, a standard user, Narrator, 200% scale (150% is in keyboard-only-150-percent), other high contrast schemes, keyboard users.",
       "date": "2026-12-27",
       "source": "PRODUCT.md#keyboard-only-core-task-2026-12-27",
+      "public": false
+    },
+    {
+      "id": "default-window-scale-100",
+      "result": "At 100% the published x64 build opened at its default size (946 x 653 DIPs on a 1920 x 1080 display, not resized): Settings, Compare clauses, Cancel and the status line were inside the window, Results was 262 DIPs and the fields panel 131 DIPs tall (run 52114864436, 2026-12-27).",
+      "caveat": "One GitHub Windows runner (a virtual machine), x64 only, one display mode; geometry from UI Automation and the window's DWM frame, pixels not compared. Not verified: other screen sizes, ARM64, the installed package, a standard user, Narrator.",
+      "date": "2026-12-27",
+      "source": "PRODUCT.md#default-window-size-and-150-scale-2026-12-27",
+      "public": false
+    },
+    {
+      "id": "default-window-scale-150",
+      "result": "At 150% the published x64 build opened at 948 x 654 DIPs at 144 dpi, with Settings, Compare clauses, Cancel and the status line inside the window, Results 263 DIPs and the fields panel 132 DIPs tall (run 52114864436, 2026-12-27). Before the fix the same gate measured a fields panel of 75 DIPs (run 52114270080).",
+      "caveat": "One runner; the gate covers the default size only; 200% not measured (the runner's 1920 x 1080 mode allows 175% at most); a screen shorter than 1080 px not measured; at this size the second field needs scrolling, which is an owner decision.",
+      "date": "2026-12-27",
+      "source": "PRODUCT.md#default-window-size-and-150-scale-2026-12-27",
+      "public": false
+    },
+    {
+      "id": "keyboard-only-150-percent",
+      "result": "The keyboard-only core task passed at 150% on the same run (window maximized, 144 dpi): focus starts in Previous version, the Tab order is a closed loop, Compare clauses runs on Enter and reports the changed words, Settings opens and Escape returns focus, and every control is named (run 52114864436, 2026-12-27).",
+      "caveat": "The same drive and flow as keyboard-only-core-task at 100%; one runner; x64 only. Not verified: 200% scale, Narrator, other high contrast schemes, the installed package, people who use the keyboard.",
+      "date": "2026-12-27",
+      "source": "PRODUCT.md#default-window-size-and-150-scale-2026-12-27",
       "public": false
     }
   ]

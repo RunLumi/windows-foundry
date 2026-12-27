@@ -78,8 +78,30 @@ Findings for owner review:
 
 **Drive history, kept for the record:** run 52086929162 stopped in the drive's own summary code (PowerShell does not allow `@()` around a list of objects here, "Argument types do not match"), so no result was written; fixed in b46a473 with `ToArray()`. Run 52087606473 wrote a summary with seven problems: the two defects above and Settings steps that ran after the focus had already moved, one of which sent an Enter into Previous version (the drive now sends no flyout key unless focus is on Settings). Run 52088052040 still had launch focus on the window root, and its flyout check expected the usage switch, which is disabled in this build. Run 52088487251 passed.
 
-**Not verified:** ARM64, the installed MSIX package, a standard user, Narrator's speech, 150% and 200% scale (ROADMAP: at the default window size some fields are cut off at 150%), the other high contrast schemes, a flyout with an enabled usage switch (the drive never changes that switch), and people who use the keyboard. The drive judges focus order and names; focus visibility was checked on one capture only.
+**Not verified:** ARM64, the installed MSIX package, a standard user, Narrator's speech, 200% scale, the other high contrast schemes, a flyout with an enabled usage switch (the drive never changes that switch), and people who use the keyboard. 150% scale passes the same drive with the window maximized (run 52114864436, see the last section). The drive judges focus order and names; focus visibility was checked on one capture only.
 
 **Findings for owner review:**
 1. The 2026-12-16 measurement (100 synthetic contract pairs, above) names `drive-doc.ps1` as its real-UI driver. That script is not in this repository, so the measurement cannot be re-run from it. The owner decides whether to commit the script or to keep the measurement with that caveat.
 2. The release gate's "UIA drive: 0 unnamed buttons or text boxes" is now checked on every run of this drive, through the same name check.
+
+## Default window size and 150% scale (2026-12-27)
+ROADMAP (Platform) lists this app among those whose fields are cut off at the default window size, seen at 150%. `tests/ui/default-window.ps1` measures that with UI Automation geometry and the window's DWM frame, without resizing the window or pressing keys. `tests/ui/dpi-scale-gates.ps1` runs it at 100% and 150% on a 1920 x 1080 display, and runs the keyboard drive at 150%. A pass needs:
+- Settings, Compare clauses, Cancel and the status line fully inside the window (2 px tolerance);
+- the Results box at least 80 DIPs tall inside the window;
+- the fields panel (the scroll viewer around Previous version and New version) at least 110 DIPs tall inside the window, so one field with its header is visible without scrolling;
+- the app reports 96 x scale / 100 dpi on its launch capture.
+
+**Before the fix** (run [52114270080](https://github.com/RunLumi/windows-foundry/actions/runs/52114270080), commit 3239703, app code unchanged):
+- 100%: window 1426 x 746 DIPs; fields panel 162 DIPs; Results 324 DIPs; passed.
+- 150%: window 948 x 484 DIPs at 144 dpi; fields panel 75 DIPs, so the first field's box was cut off at its bottom edge; failed. The window had about the same physical size at both scales (1426 x 746 px at 100%, 1422 x 726 px at 150%), so at 150% the same layout had fewer DIPs.
+
+**The fix** (`MainWindow.xaml.cs`, commit 87a3972): the window opens at 960 x 660 DIPs, scaled to its DPI, clamped to the work area and centered in it. The XAML layout is unchanged.
+
+**After the fix** (run [52114864436](https://github.com/RunLumi/windows-foundry/actions/runs/52114864436), the same app code as 87a3972; `dpi-scale-gates.ps1` exit 0):
+- 100%: window 946 x 653 DIPs (visible frame); fields panel 131 DIPs; Results 262 DIPs; passed.
+- 150%: window 948 x 654 DIPs at 144 dpi; fields panel 132 DIPs; Results 263 DIPs; Settings, Compare clauses, Cancel and the status line inside the window; passed.
+- Keyboard-only core task at 150%, maximized, same run: passed with 0 problems (focus order, Compare clauses on Enter, the Settings flyout, every control named).
+
+**Owner decision, not made here:** at the default size the first field (Previous version) is whole at 100% and 150%. The second field (New version) is reached by scrolling, as it was at 100% before this change. Showing both fields whole without scrolling would need about 212 DIPs for the fields row (two fields with headers), which at a 1:1 split with Results is about 683 DIPs of window height at 150%. That is taller than the 672 DIPs of work area on a 1920 x 1080 screen at 150% (the taskbar takes 72 px), so it would need smaller boxes or a layout change. That is a design decision for the owner.
+
+**Not verified:** a screen shorter than the 1080 px used here (the window is clamped to the work area, so the fields panel can be shorter than 110 DIPs; not measured); 200% scale (the runner's 1920 x 1080 mode allows 175% at most); light, dark and high contrast at 150% (the gate covers the default size only); ARM64; the installed MSIX package; a standard user; Narrator. The live Store version (1.0.0) does not include this change; a new package needs owner authorization.
