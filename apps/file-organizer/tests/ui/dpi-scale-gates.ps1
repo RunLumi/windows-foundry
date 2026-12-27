@@ -1,12 +1,15 @@
 <#
 Release checklist item 4 (docs/releases/file-organizer.md) at 150% scale, in one drive for the UI capture workflow. The
-workflow runs one drive per dispatch, so this script runs the three 150% gates in order, each in its own folder under
+workflow runs one drive per dispatch, so this script runs the five 150% gates in order, each in its own folder under
 -Out, and fails if any of them fails. They share one display change: the primary display at 1920 x 1080, the largest mode
 the runner lists that allows 150%, with the scale at 150% for the whole run. Both are restored afterwards, even on failure.
   long-labels   the confirm form with long localized labels in seven languages, at 720 x 670 DIPs (dpi-scale.ps1's gate,
                 with the same arguments)
   themes        light, dark and the four high contrast schemes, at 720 x 670 DIPs (themes.ps1 -ScalePercent 150)
   keyboard-only the keyboard-only core task, maximized (keyboard-only.ps1 -ScalePercent 150)
+  narrow-window the 683 and 500 DIPs windows with the overflow menu, 670 DIPs high (narrow-window.ps1 -ScalePercent 150 -Height 670)
+  layout-rtl-cjk the confirm form (720, 683 and 1024 DIPs wide) and the main window in ar-SA, he-IL, ja-JP, ko-KR, zh-CN and
+                 zh-TW, 670 DIPs high (layout-rtl-cjk.ps1 -ScalePercent 150 -FormHeight 670 -WideHeight 670)
 Every gate runs even when an earlier one fails. 200% is not gated here: the runner's largest mode allows 175% at most.
 
 Usage: pwsh -File dpi-scale-gates.ps1 -Exe <FileOrganizer.App.exe> [-Out <folder>]
@@ -29,6 +32,8 @@ $gates = @(
   @{ Name = 'long-labels'; Script = 'long-labels-locales.ps1'; Args = @('-Widths', '720', '-Height', '670', '-ScalePercent', '150') }
   @{ Name = 'themes'; Script = 'themes.ps1'; Args = @('-ScalePercent', '150', '-Width', '720', '-Height', '670') }
   @{ Name = 'keyboard-only'; Script = 'keyboard-only.ps1'; Args = @('-ScalePercent', '150') }
+  @{ Name = 'narrow-window'; Script = 'narrow-window.ps1'; Args = @('-ScalePercent', '150', '-Height', '670') }
+  @{ Name = 'layout-rtl-cjk'; Script = 'layout-rtl-cjk.ps1'; Args = @('-ScalePercent', '150', '-FormHeight', '670', '-WideHeight', '670') }
 )
 $failed = [Collections.Generic.List[string]]::new()
 Invoke-FoundryAtDisplayScale -Width 1920 -Height 1080 -Percent 150 -ScriptBlock {
