@@ -80,6 +80,21 @@ Records every TCP connection and UDP endpoint owned by the watched processes, by
 
 Limits to state with any result: a connection that opens and closes within one poll can be missed (the mean poll interval is recorded in each summary); only watched processes are attributed; DNS lookups run in the Windows DNS Client service; child processes are not watched. The module does not block the network.
 
+## Module: `FoundryDisk.psm1` (marker search and file snapshots)
+
+Checks a release claim such as "never saved to disk": a run puts a fresh marker into the app, then searches the user's data folders for it as UTF-8 or UTF-16LE bytes. `Get-FoundryFingerprint` names a marker in a log without printing it. The walk does not follow junctions or symbolic links; a folder it cannot list is counted, never skipped silently. Used by `apps/clipbox/tests/ui/no-disk-no-upload.ps1`.
+
+| Function | What it does |
+| --- | --- |
+| `New-FoundryMarker [-Prefix <letters>]` | A marker unique to one run: the prefix, a dash and 32 hex digits |
+| `Get-FoundryFingerprint <text>` | The first 12 hex digits of its SHA-256, for logs |
+| `Get-FoundryScanRoots` | Local and roaming app data (TEMP is inside local app data), Documents, Desktop and Downloads, without folders nested in another root |
+| `Find-FoundryMarkerFiles -Roots <folders> -Markers <texts> [-Exclude <folders>] [-MaxBytes 64MB]` | `Hits` (paths only), `Searched`, `Bytes`, `Unreadable`, `OverSizeLimit` (listed, not read) and `UnreadableFolders` |
+| `Get-FoundryTreeSnapshot -Roots <folders> [-Exclude <folders>]` / `Compare-FoundryTree -Before <s> -After <s>` | Size and write time of every file, and the files `Created`, `Changed` and `Removed` between two snapshots |
+| `Get-FoundryClipboardText` | The clipboard's text, read by a separate Windows PowerShell STA process |
+
+Limits to state with any result: the search reads files only, not memory, the registry, the page file or other programs' clipboard history; a copy that is compressed or encrypted does not match; files over the size limit are not read; other programs can change the scanned folders during a run, so changes are listed, not attributed.
+
 ## Module: `FoundryDisplay.psm1` (DPI scale and display mode)
 
 Changes the primary display for the rest of the drive. Use it only on a machine where that is acceptable: GitHub's runner, or your own PC for a short run. For a block that needs both, use `Invoke-FoundryAtDisplayScale` (below), which restores the scale and the mode in `finally` blocks. `file-organizer`'s `dpi-scale.ps1` and `dpi-scale-gates.ps1` use it.
