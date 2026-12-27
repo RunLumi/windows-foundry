@@ -20,8 +20,28 @@ Shared PowerShell for driving Windows Foundry apps through UI Automation. Use it
 | `Wait-FoundryEnabled $app <AutomationId>` | Wait until a control is enabled (a command that a batch disables while it runs) |
 | `Send-FoundryKey $app Tab [-Shift] [-Ctrl] [-Alt]` / `Send-FoundryText $app <text>` | Real key presses (SendInput) for keyboard-only drives; refuses unless the app's window is in the foreground |
 | `Get-FoundryFocus $app` | The focused element (id, name, type, rectangle) and whether focus is still inside the app |
+| `Get-FoundryElementBox $element` | An element's bounding rectangle in physical pixels (`Left`, `Top`, `Right`, `Bottom`, `Empty`) |
+| `Get-FoundryWindowFrame $app` | The visible window's DWM frame in the same form, without the invisible resize border |
+| `Test-FoundryBoxInside $box $container` | True when a box lies fully inside a container, with a 2 px tolerance; an empty box is never inside |
+| `Get-FoundryScrollAncestor $element` | The nearest ancestor that scrolls, for checks that a field is whole inside its panel |
 
 Give every control an `AutomationProperties.AutomationId` and an accessible name; drive scripts and the capture both depend on them.
+
+## Module: `FoundryContrast.psm1`
+
+Windows high contrast and colour checks, used by `apps/local-ai-workbench/tests/ui/themes.ps1`. It changes per-user settings, so a drive calls it only on GitHub Actions or with `-AllowSystemChanges`. Pair it with `Save-FoundryWindowImage`, which writes the PNG that `Test-FoundryPalette` and `Get-FoundryMedianLuminance` read.
+
+| Function | Purpose |
+| --- | --- |
+| `Set-FoundryHighContrastScheme -Scheme <name> -ThemeFile <file.theme>` | Turns high contrast on with a Windows scheme. Returns `Applied` (the window and window text system colours equal the theme file's values), `Method`, `Recorded` and the colours seen and expected |
+| `Get-FoundryHighContrast` / `Set-FoundryHighContrast -On <bool> [-Scheme <name>]` | Reads and sets the high contrast state |
+| `Get-FoundryHighContrastRegistry` / `Set-FoundryHighContrastRegistry` / `Restore-FoundryHighContrast -On <bool> -Registry <values>` | The per-user scheme values, and putting back what a drive found |
+| `Get-FoundryPalette` / `Get-FoundrySysColor -Index <n>` | The system colours that high contrast schemes set, as 0xRRGGBB |
+| `Get-FoundrySchemeColors -ThemeFile <file.theme>` | The Window and WindowText values a theme file lists |
+| `Test-FoundryPalette -Path <png> -Width <px> -Palette <colours>` | `OffPalette`: the share of pixels that are neither a palette colour nor a blend of two. `FilledOffPalette`: the share of pixels in filled areas (a 3 x 3 block) of another colour |
+| `Get-FoundryMedianLuminance -Path <png>` / `Read-FoundryPixels -Path <png>` | Median relative luminance (0 to 1) and the BGRA pixels of a PNG |
+
+`file-organizer`'s `tests/ui/themes.ps1` keeps its own copy of these helpers. Move it onto this module when that drive next changes.
 
 ## Module: `FoundryAccount.psm1`
 

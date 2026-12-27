@@ -1,0 +1,260 @@
+# Windows high contrast and colour checks for UI drives: switch a high contrast scheme on and off, read the system colours
+# it sets, and test a window image against them (off-palette pixels, filled areas, median luminance).
+# Import with: Import-Module (Join-Path $repo 'tools/uitest/FoundryContrast.psm1') -Force
+# Pair it with FoundryUi.psm1 (Save-FoundryWindowImage writes the PNG these functions read) and FoundryDisplay.psm1.
+# file-organizer's tests/ui/themes.ps1 keeps its own copy of these helpers; move it here when that drive is next changed.
+Set-StrictMode -Version Latest
+Add-Type -AssemblyName System.Drawing
+
+if (-not ('FoundryContrast.Native' -as [type])) {
+  Add-Type -Namespace FoundryContrast -Name Native -ReferencedAssemblies System.Collections -MemberDefinition @'
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+public struct HIGHCONTRAST { public uint cbSize; public uint dwFlags; public IntPtr lpszDefaultScheme; }
+[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+static extern bool SystemParametersInfo(uint action, uint param, ref HIGHCONTRAST value, uint winIni);
+[DllImport("user32.dll")] public static extern uint GetSysColor(int index);
+const uint SPI_GETHIGHCONTRAST = 0x42, SPI_SETHIGHCONTRAST = 0x43, HCF_HIGHCONTRASTON = 1, SPIF_SENDCHANGE = 2;
+
+public static bool IsHighContrast() {
+  var hc = new HIGHCONTRAST { cbSize = (uint)Marshal.SizeOf(typeof(HIGHCONTRAST)) };
+  if (!SystemParametersInfo(SPI_GETHIGHCONTRAST, hc.cbSize, ref hc, 0)) throw new InvalidOperationException("SystemParametersInfo failed: " + Marshal.GetLastWin32Error());
+  return (hc.dwFlags & HCF_HIGHCONTRASTON) != 0;
+}
+public static void SetHighContrast(bool on, string scheme) {
+  var hc = new HIGHCONTRAST { cbSize = (uint)Marshal.SizeOf(typeof(HIGHCONTRAST)) };
+  if (!SystemParametersInfo(SPI_GETHIGHCONTRAST, hc.cbSize, ref hc, 0)) throw new InvalidOperationException("SystemParametersInfo failed: " + Marshal.GetLastWin32Error());
+  IntPtr name = on && scheme != null ? Marshal.StringToHGlobalUni(scheme) : IntPtr.Zero;
+  try {
+    hc.dwFlags = on ? (hc.dwFlags | HCF_HIGHCONTRASTON) : (hc.dwFlags & ~HCF_HIGHCONTRASTON);
+    if (name != IntPtr.Zero) hc.lpszDefaultScheme = name;
+    if (!SystemParametersInfo(SPI_SETHIGHCONTRAST, hc.cbSize, ref hc, SPIF_SENDCHANGE)) throw new InvalidOperationException("SystemParametersInfo failed: " + Marshal.GetLastWin32Error());
+  } finally { if (name != IntPtr.Zero) Marshal.FreeHGlobal(name); }
+}
+
+static int Px(byte[] p, int i) { return (p[i + 2] << 16) | (p[i + 1] << 8) | p[i]; }   // BGRA -> 0xRRGGBB
+
+// Distance from colour c to the segment a..b in RGB space.
+static double SegmentDistance(int c, int a, int b) {
+  double cr = c >> 16 & 255, cg = c >> 8 & 255, cb = c & 255, ar = a >> 16 & 255, ag = a >> 8 & 255, ab = a & 255;
+  double dr = (b >> 16 & 255) - ar, dg = (b >> 8 & 255) - ag, db = (b & 255) - ab;
+  double len = dr * dr + dg * dg + db * db, t = 0;
+  if (len > 0) t = Math.Max(0, Math.Min(1, ((cr - ar) * dr + (cg - ag) * dg + (cb - ab) * db) / len));
+  double er = cr - (ar + t * dr), eg = cg - (ag + t * dg), eb = cb - (ab + t * db);
+  return Math.Sqrt(er * er + eg * eg + eb * eb);
+}
+
+// Median relative luminance (0..1) of an image. p holds BGRA pixels, 4 bytes each, read by Read-FoundryPixels.
+public static double MedianLuminance(byte[] p) {
+  int n = p.Length / 4;
+  var hist = new int[256];
+  for (int i = 0; i < n * 4; i += 4) hist[(int)Math.Round(0.2126 * p[i + 2] + 0.7152 * p[i + 1] + 0.0722 * p[i])]++;
+  int seen = 0;
+  for (int v = 0; v < 256; v++) { seen += hist[v]; if (seen * 2 >= n) return v / 255.0; }
+  return 1;
+}
+
+// Filled areas in a colour that is not a palette colour itself (within tolerance). A pixel is in a filled area when
+// its 3x3 neighbourhood is one colour; anti-aliased text edges never are, a painted background or tint always is.
+// Returns the share of such pixels in the image and the most common colours.
+public static object[] FilledOffPalette(byte[] p, int width, int[] palette, double tolerance) {
+  int n = p.Length / 4, height = n / width, filled = 0;
+  var verdict = new System.Collections.Generic.Dictionary<int, bool>();
+  var off = new System.Collections.Generic.Dictionary<int, int>();
+  for (int y = 1; y < height - 1; y++)
+    for (int x = 1; x < width - 1; x++) {
+      int c = Px(p, (y * width + x) * 4);
+      bool same = true;
+      for (int dy = -1; dy <= 1 && same; dy++)
+        for (int dx = -1; dx <= 1 && same; dx++) same = Px(p, ((y + dy) * width + x + dx) * 4) == c;
+      if (!same) continue;
+      bool ok;
+      if (!verdict.TryGetValue(c, out ok)) {
+        ok = false;
+        foreach (var q in palette) if (SegmentDistance(c, q, q) <= tolerance) { ok = true; break; }
+        verdict[c] = ok;
+      }
+      if (!ok) { filled++; int k; off.TryGetValue(c, out k); off[c] = k + 1; }
+    }
+  var sorted = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<int, int>>(off);
+  sorted.Sort((l, r) => r.Value.CompareTo(l.Value));
+  var top = new System.Collections.Generic.List<string>();
+  for (int t = 0; t < sorted.Count && t < 8; t++) top.Add(string.Format("#{0:X6} x{1}", sorted[t].Key, sorted[t].Value));
+  return new object[] { (double)filled / n, string.Join(", ", top) };
+}
+
+// Share of pixels that are not a palette colour or a blend of two, and the most common such colours.
+public static object[] OffPalette(byte[] p, int[] palette, double tolerance) {
+  int n = p.Length / 4;
+  var verdict = new System.Collections.Generic.Dictionary<int, bool>();
+  var off = new System.Collections.Generic.Dictionary<int, int>();
+  int offCount = 0;
+  for (int i = 0; i < n * 4; i += 4) {
+    int c = Px(p, i);
+    bool ok;
+    if (!verdict.TryGetValue(c, out ok)) {
+      ok = false;
+      for (int a = 0; a < palette.Length && !ok; a++)
+        for (int b = a; b < palette.Length && !ok; b++)
+          ok = SegmentDistance(c, palette[a], palette[b]) <= tolerance;
+      verdict[c] = ok;
+    }
+    if (!ok) { offCount++; int k; off.TryGetValue(c, out k); off[c] = k + 1; }
+  }
+  var top = new System.Collections.Generic.List<string>();
+  var sorted = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<int, int>>(off);
+  sorted.Sort((x, y) => y.Value.CompareTo(x.Value));
+  for (int t = 0; t < sorted.Count && t < 8; t++) top.Add(string.Format("#{0:X6} x{1}", sorted[t].Key, sorted[t].Value));
+  return new object[] { (double)offCount / n, string.Join(", ", top) };
+}
+'@
+}
+
+$script:HighContrastKey = 'HKCU:\Control Panel\Accessibility\HighContrast'
+$script:HighContrastValueNames = @('High Contrast Scheme', 'Previous High Contrast Scheme MUI Value')
+
+function Get-FoundryHighContrast {
+  <# Whether high contrast is on for the user. #>
+  [FoundryContrast.Native]::IsHighContrast()
+}
+
+function Set-FoundryHighContrast {
+  <# Turns high contrast on or off. With -On and -Scheme, Windows applies that scheme. Per-user, no admin. #>
+  param([Parameter(Mandatory)][bool]$On, [string]$Scheme = '')
+  [FoundryContrast.Native]::SetHighContrast($On, $(if ($On -and $Scheme) { $Scheme } else { $null }))
+}
+
+function Get-FoundryHighContrastRegistry {
+  <# The per-user values Windows keeps for the high contrast scheme: the current scheme, and the previous scheme that
+     Windows applies when high contrast turns on again. A value that is absent is $null. #>
+  $item = Get-ItemProperty -Path $script:HighContrastKey -ErrorAction SilentlyContinue
+  $values = [ordered]@{}
+  foreach ($name in $script:HighContrastValueNames) {
+    $values[$name] = if ($null -ne $item -and $null -ne $item.PSObject.Properties[$name]) { [string]$item.$name } else { $null }
+  }
+  $values
+}
+
+function Set-FoundryHighContrastRegistry {
+  <# Writes the scheme values; a $null value removes it. Write them with high contrast off, or Windows can overwrite them
+     while it turns off. #>
+  param([Parameter(Mandatory)]$Values)
+  if (-not (Test-Path -Path $script:HighContrastKey)) { New-Item -Path $script:HighContrastKey -Force | Out-Null }
+  foreach ($name in $script:HighContrastValueNames) {
+    if ($null -eq $Values[$name]) { Remove-ItemProperty -Path $script:HighContrastKey -Name $name -ErrorAction SilentlyContinue }
+    else { Set-ItemProperty -Path $script:HighContrastKey -Name $name -Value $Values[$name] }
+  }
+}
+
+function Get-FoundrySysColor {
+  <# A system colour as 0xRRGGBB. GetSysColor returns 0x00BBGGRR. #>
+  param([Parameter(Mandatory)][int]$Index)
+  $bgr = [FoundryContrast.Native]::GetSysColor($Index)
+  [int]((($bgr -band 0xFF) -shl 16) -bor ($bgr -band 0xFF00) -bor (($bgr -shr 16) -band 0xFF))
+}
+
+function Get-FoundryPalette {
+  <# The system colours that high contrast schemes set (GetSysColor indexes: window, text, highlight, button, frame and
+     link colours), as 0xRRGGBB values without duplicates. #>
+  $indexes = 5, 8, 13, 14, 15, 18, 17, 26, 2, 9, 3, 19, 6, 10, 11, 16, 20, 21, 22, 4, 7, 1
+  $set = [Collections.Generic.HashSet[int]]::new()
+  foreach ($i in $indexes) { [void]$set.Add((Get-FoundrySysColor -Index $i)) }
+  , ([int[]]@($set))
+}
+
+function Get-FoundrySchemeColors {
+  <# Window and WindowText of a high contrast theme file (for example hcblack.theme), as 0xRRGGBB. The file lists them in
+     its [Control Panel\Colors] section as "R G B" decimal values. #>
+  param([Parameter(Mandatory)][string]$ThemeFile)
+  $path = Join-Path $env:WINDIR "Resources\Ease of Access Themes\$ThemeFile"
+  if (-not [IO.File]::Exists($path)) { throw "High contrast theme file not found: $path" }
+  $found = @{}
+  $inColors = $false
+  foreach ($line in [IO.File]::ReadAllLines($path)) {
+    if ($line -match '^\[') { $inColors = ($line -eq '[Control Panel\Colors]'); continue }
+    if ($inColors -and $line -match '^(Window|WindowText)=(\d+) (\d+) (\d+)\s*$') {
+      $found[$Matches[1]] = ([int]$Matches[2] -shl 16) -bor ([int]$Matches[3] -shl 8) -bor [int]$Matches[4]
+    }
+  }
+  if (-not $found.ContainsKey('Window') -or -not $found.ContainsKey('WindowText')) { throw "No Window and WindowText colors in $path" }
+  [pscustomobject]@{ Window = [int]$found['Window']; WindowText = [int]$found['WindowText'] }
+}
+
+function Set-FoundryHighContrastScheme {
+  <# Turns high contrast on with a named Windows scheme and reports whether the scheme applied: the window and window text
+     system colours must equal the Window and WindowText values in its theme file. When high contrast turns on, Windows
+     applies the scheme the user has recorded (the current and the previous one). The first attempt records nothing, as on
+     a new profile, so the scheme named in lpszDefaultScheme applies; the second records the name in both values. The
+     values are written with high contrast off. Returns Applied, Method, Recorded and the colours seen and expected. #>
+  param([Parameter(Mandatory)][string]$Scheme, [Parameter(Mandatory)][string]$ThemeFile)
+  $want = Get-FoundrySchemeColors -ThemeFile $ThemeFile
+  $attempts = @(
+    @{ Method = 'clean'; Values = [ordered]@{ 'High Contrast Scheme' = ''; 'Previous High Contrast Scheme MUI Value' = '' } }
+    @{ Method = 'named'; Values = [ordered]@{ 'High Contrast Scheme' = $Scheme; 'Previous High Contrast Scheme MUI Value' = $Scheme } }
+  )
+  $method = $null
+  foreach ($attempt in $attempts) {
+    Set-FoundryHighContrast -On $false
+    Start-Sleep -Seconds 1
+    Set-FoundryHighContrastRegistry -Values $attempt.Values
+    Set-FoundryHighContrast -On $true -Scheme $Scheme
+    Start-Sleep -Seconds 3
+    if (-not (Get-FoundryHighContrast)) { throw "${Scheme}: high contrast did not turn on" }
+    if ((Get-FoundrySysColor -Index 5) -eq $want.Window -and (Get-FoundrySysColor -Index 8) -eq $want.WindowText) { $method = $attempt.Method; break }
+  }
+  $gotWindow = Get-FoundrySysColor -Index 5     # COLOR_WINDOW
+  $gotText = Get-FoundrySysColor -Index 8       # COLOR_WINDOWTEXT
+  [pscustomobject]@{
+    Scheme = $Scheme; ThemeFile = $ThemeFile; Applied = (($gotWindow -eq $want.Window) -and ($gotText -eq $want.WindowText))
+    Method = $method; Recorded = Get-FoundryHighContrastRegistry
+    Window = $gotWindow; WindowText = $gotText; ExpectedWindow = $want.Window; ExpectedWindowText = $want.WindowText
+  }
+}
+
+function Restore-FoundryHighContrast {
+  <# Puts back the high contrast setting and the scheme values that a drive found (Get-FoundryHighContrast and
+     Get-FoundryHighContrastRegistry). The values are written first, with high contrast still in the state it is in. #>
+  param([Parameter(Mandatory)][bool]$On, [Parameter(Mandatory)]$Registry)
+  Set-FoundryHighContrastRegistry -Values $Registry
+  if ((Get-FoundryHighContrast) -ne $On) { Set-FoundryHighContrast -On $On }
+}
+
+function Read-FoundryPixels {
+  <# The pixels of a PNG as a packed BGRA byte array, four bytes a pixel, row by row. #>
+  param([Parameter(Mandatory)][string]$Path)
+  $bmp = [Drawing.Bitmap]::new($Path)
+  try {
+    $data = $bmp.LockBits([Drawing.Rectangle]::new(0, 0, $bmp.Width, $bmp.Height), [Drawing.Imaging.ImageLockMode]::ReadOnly, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    try {
+      $row = $bmp.Width * 4
+      $bytes = [byte[]]::new($row * $bmp.Height)
+      for ($y = 0; $y -lt $bmp.Height; $y++) { [Runtime.InteropServices.Marshal]::Copy([IntPtr]::Add($data.Scan0, $y * $data.Stride), $bytes, $y * $row, $row) }
+      , $bytes
+    } finally { $bmp.UnlockBits($data) }
+  } finally { $bmp.Dispose() }
+}
+
+function Get-FoundryMedianLuminance {
+  <# Median relative luminance (0 to 1) of a PNG. A window that follows a light theme is above 0.75, a dark one below 0.25. #>
+  param([Parameter(Mandatory)][string]$Path)
+  [FoundryContrast.Native]::MedianLuminance((Read-FoundryPixels -Path $Path))
+}
+
+function Test-FoundryPalette {
+  <# Checks a PNG of the window against a palette of system colours (Get-FoundryPalette). OffPalette is the share of
+     pixels that are neither a palette colour nor a blend of two; FilledOffPalette is the share of pixels in filled areas
+     (a 3 x 3 block of one colour) whose colour is not itself a palette colour. Each has its most common colours. Width is
+     the PNG's width in pixels. The tolerances are RGB distances. #>
+  param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][int]$Width, [Parameter(Mandatory)][int[]]$Palette,
+    [double]$OffTolerance = 24.0, [double]$FilledTolerance = 8.0)
+  $pixels = Read-FoundryPixels -Path $Path
+  $off = [FoundryContrast.Native]::OffPalette($pixels, $Palette, $OffTolerance)
+  $filled = [FoundryContrast.Native]::FilledOffPalette($pixels, $Width, $Palette, $FilledTolerance)
+  [pscustomobject]@{
+    OffPalette = [math]::Round([double]$off[0], 5); TopOffPalette = [string]$off[1]
+    FilledOffPalette = [math]::Round([double]$filled[0], 5); TopFilledOffPalette = [string]$filled[1]
+  }
+}
+
+Export-ModuleMember -Function Get-FoundryHighContrast, Set-FoundryHighContrast, Get-FoundryHighContrastRegistry,
+  Set-FoundryHighContrastRegistry, Get-FoundrySysColor, Get-FoundryPalette, Get-FoundrySchemeColors,
+  Set-FoundryHighContrastScheme, Restore-FoundryHighContrast, Read-FoundryPixels, Get-FoundryMedianLuminance, Test-FoundryPalette
