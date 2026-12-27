@@ -89,7 +89,7 @@ Checks a release claim such as "never saved to disk": a run puts a fresh marker 
 | `New-FoundryMarker [-Prefix <letters>]` | A marker unique to one run: the prefix, a dash and 32 hex digits |
 | `Get-FoundryFingerprint <text>` | The first 12 hex digits of its SHA-256, for logs |
 | `Get-FoundryScanRoots` | Local and roaming app data (TEMP is inside local app data), Documents, Desktop and Downloads, without folders nested in another root |
-| `Find-FoundryMarkerFiles -Roots <folders> -Markers <texts> [-Exclude <folders>] [-MaxBytes 64MB]` | `Hits` (paths only), `Searched`, `Bytes`, `Unreadable`, `OverSizeLimit` (listed, not read) and `UnreadableFolders` |
+| `Find-FoundryMarkerFiles -Roots <folders> -Markers <texts> [-Exclude <folders>] [-MaxBytes 16MB]` | `Hits` (paths only), `Searched`, `Bytes`, `Unreadable`, `OverSizeLimit` (listed, not read) and `UnreadableFolders` |
 | `Get-FoundryTreeSnapshot -Roots <folders> [-Exclude <folders>]` / `Compare-FoundryTree -Before <s> -After <s>` | Size and write time of every file, and the files `Created`, `Changed` and `Removed` between two snapshots |
 | `Get-FoundryClipboardText` | The clipboard's text, read by a separate Windows PowerShell STA process |
 

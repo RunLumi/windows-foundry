@@ -19,7 +19,7 @@ Checks:
 Limits, to state with any result:
   - the search reads files only, not memory, the registry, the page file or the clipboard history of other programs;
   - it looks for the marker as UTF-8 or UTF-16LE text, so a copy that is compressed or encrypted would not match;
-  - files over 64 MB are listed as over the size limit and not read; files that cannot be opened are listed as unreadable;
+  - files over 16 MB are listed as over the size limit and not read; files that cannot be opened are listed as unreadable;
   - the socket watcher learns the app's process id when its window appears, so a socket opened before that is not attributed;
   - other programs can write to the scanned folders during the run; changes outside the app's folders are listed, not attributed;
   - this is the test build. The release build keeps an install id and an anonymous usage queue under
@@ -79,7 +79,7 @@ function Write-Step([string]$Name, [hashtable]$Data = @{}) {
 
 function Format-Scan($Scan) {
   $megabytes = [math]::Round($Scan.Bytes / 1MB, 1)
-  "searched $($Scan.Searched) files ($megabytes MB), $($Scan.Hits.Count) with the marker, $($Scan.Unreadable.Count) unreadable, $($Scan.OverSizeLimit.Count) over 64 MB, $($Scan.UnreadableFolders) folder(s) not listed"
+  "searched $($Scan.Searched) files ($megabytes MB), $($Scan.Hits.Count) with the marker, $($Scan.Unreadable.Count) unreadable, $($Scan.OverSizeLimit.Count) over 16 MB, $($Scan.UnreadableFolders) folder(s) not listed"
 }
 
 function Get-ScanRecord($Scan) {
@@ -120,7 +120,11 @@ try {
   } finally {
     Remove-Item -LiteralPath $controlDir -Recurse -Force -ErrorAction SilentlyContinue
   }
-  $controlHits = @($controlScan.Hits | Where-Object { Test-FoundryUnder -Path $_ -Folders @($controlDir) }).Count
+  # The control files are matched by their folder and file names, not by a full path: the scan's paths and this
+  # script's paths can differ in form (for example the short TEMP name), and the names are unique to this run.
+  $controlLeaf = Split-Path -Leaf $controlDir
+  $controlHitList = @($controlScan.Hits | Where-Object { (Split-Path -Leaf (Split-Path -Parent $_)) -eq $controlLeaf -and (Split-Path -Leaf $_) -in @('control-utf8.txt', 'control-utf16.txt') })
+  $controlHits = $controlHitList.Count
   Add-Check 'control-disk-search' ($controlHits -eq 2) "$controlHits of the 2 control files found"
   Add-Check 'control-removed' (-not (Test-Path -LiteralPath $controlDir)) ''
   if ($controlHits -ne 2) { throw 'The disk search did not find both control files, so no-match results would not mean anything.' }
@@ -216,6 +220,11 @@ finally {
     build = 'published x64 Native AOT exe, built without telemetry values (ui-capture.yml)'
     markerFingerprints = [ordered]@{ app = Get-FoundryFingerprint $marker; control = Get-FoundryFingerprint $controlMarker }
     scanRoots = $roots
+    diagnostics = [ordered]@{
+      tempEnvironment = $env:TEMP
+      controlFolderName = $controlLeaf
+      controlHitFolders = @($controlHitList | ForEach-Object { Split-Path -Parent $_ } | Select-Object -Unique)
+    }
     controlScan = Get-ScanRecord $controlScan
     scanWhileOpen = Get-ScanRecord $openScan
     scanAfterClose = Get-ScanRecord $closedScan

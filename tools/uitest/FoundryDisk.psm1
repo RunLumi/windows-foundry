@@ -86,7 +86,7 @@ function Find-FoundryMarkerFiles {
      Windows text store holds it. Returns the paths that match, never the marker. Files over MaxBytes are listed in
      OverSizeLimit and not read; files that cannot be opened are listed in Unreadable. A copy the app compressed or
      encrypted would not match. #>
-  param([Parameter(Mandatory)][string[]]$Roots, [Parameter(Mandatory)][string[]]$Markers, [string[]]$Exclude = @(), [long]$MaxBytes = 64MB)
+  param([Parameter(Mandatory)][string[]]$Roots, [Parameter(Mandatory)][string[]]$Markers, [string[]]$Exclude = @(), [long]$MaxBytes = 16MB)
   $needles = [Collections.Generic.List[string]]::new()
   foreach ($marker in $Markers) {
     $needles.Add($script:Latin1.GetString([Text.Encoding]::UTF8.GetBytes($marker)))
