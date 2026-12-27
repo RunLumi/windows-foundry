@@ -20,15 +20,19 @@ not a key press (the shared key map has no Alt+F4). Steps:
   7. Close the window with the app's own close and check that the process exits.
 
 Usage: powershell -File keyboard-only.ps1 -Exe <LocalAiWorkbench.App.exe> [-Out <folder>]
-Writes <Out>\keyboard-only.json and prints it. Exit code 0 means every check passed.
+Writes keyboard-only.json and trace.log to <Out> (on GitHub Actions: ui-capture\local-ai-workbench\keyboard-only, which the
+workflow uploads) and prints the summary. Exit code 0 means every check passed.
 #>
 param(
   [Parameter(Mandatory)][string]$Exe,
-  [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) 'document-change-keyboard')
+  [string]$Out = ''
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
 Import-Module (Join-Path $repo 'tools\uitest\FoundryUi.psm1') -Force
+if (-not $Out) {
+  $Out = if ($env:GITHUB_ACTIONS) { Join-Path $repo 'ui-capture\local-ai-workbench\keyboard-only' } else { Join-Path ([IO.Path]::GetTempPath()) 'document-change-keyboard' }
+}
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Exe = (Resolve-Path $Exe).Path
 
@@ -46,6 +50,10 @@ $revised = @'
 $problems = New-Object System.Collections.Generic.List[string]
 $stops = New-Object System.Collections.Generic.List[object]
 $summary = [ordered]@{ exe = $Exe }
+
+function Write-Trace([string]$Message) {
+  Add-Content -LiteralPath (Join-Path $Out 'trace.log') -Value ('{0:HH:mm:ss.fff} {1}' -f (Get-Date), $Message)
+}
 
 function Get-Normalized([string]$Text) {
   return (($Text -replace "`r`n", "`n") -replace "`r", "`n")
@@ -98,6 +106,7 @@ try {
   Maximize-FoundryWindow -App $app
   Assert-FoundryForeground -App $app
   Start-Sleep -Milliseconds 500
+  Write-Trace 'window ready'
 
   # 0. Launch focus.
   $launch = Add-Stop 'launch' $app
@@ -107,6 +116,7 @@ try {
   if ((Get-FoundryFocus $app).AutomationId -ne 'Before') { throw 'Tab did not reach Previous version within 8 presses.' }
 
   # 1. Tab order, forward and back, as a closed loop.
+  Write-Trace 'tab order'
   $forward = @()
   for ($i = 1; $i -le 5; $i++) { Send-FoundryKey $app Tab; $forward += (Add-Stop "forward $i" $app).AutomationId }
   $summary['tabOrderForward'] = $forward -join ' '
@@ -117,6 +127,7 @@ try {
   if ($summary['tabOrderBackward'] -ne 'SettingsButton Output Run After Before') { $problems.Add("backward Tab order is '$($summary['tabOrderBackward'])', expected 'SettingsButton Output Run After Before'") }
 
   # 2. Type both versions by keyboard.
+  Write-Trace 'typing'
   $null = Test-Stop $app 'typing start' 'Before'
   Send-Lines $app $previous
   Wait-Value $app 'Before' (Get-Normalized $previous)
@@ -126,6 +137,7 @@ try {
   Wait-Value $app 'After' (Get-Normalized $revised)
 
   # 3. Compare clauses with Enter.
+  Write-Trace 'compare'
   Send-FoundryKey $app Tab
   $null = Test-Stop $app 'to Compare clauses' 'Run' 'Compare clauses'
   Save-FoundryWindowImage $app (Join-Path $Out 'focus-on-compare.png') | Out-Null
@@ -149,6 +161,7 @@ try {
   $null = Test-Stop $app 'to Results' 'Output'
 
   # 5. Settings flyout: opens on Enter, Tab reaches the privacy link, Escape returns focus to Settings.
+  Write-Trace 'settings'
   Send-FoundryKey $app Tab
   $null = Test-Stop $app 'to Settings' 'SettingsButton' 'Settings'
   Send-FoundryKey $app Enter -SettleMs 300
@@ -164,26 +177,30 @@ try {
   if ($back.AutomationId -ne 'SettingsButton') { $problems.Add("Escape left focus on '$($back.Name)' ($($back.AutomationId)), not Settings") }
 
   # 6. Names: every control in the window, and every focus stop the drive reached.
+  Write-Trace 'names'
   $issues = @(Get-FoundryAccessibilityIssues $app)
   $summary['accessibilityIssues'] = @($issues | ForEach-Object { "$($_.Issue) $($_.Type) $($_.AutomationId)" })
   if ($issues.Count -gt 0) { $problems.Add("$($issues.Count) interactive control(s) have no accessible name") }
-  $unnamed = @($stops | Where-Object { $_.inApp -and -not $_.name.Trim() } | ForEach-Object { $_.id } | Select-Object -Unique)
+  $unnamed = @($stops.ToArray() | Where-Object { $_.inApp -and -not $_.name.Trim() } | ForEach-Object { $_.id } | Select-Object -Unique)
   foreach ($id in $unnamed) { $problems.Add("focus stop '$id' has no accessible name") }
 
   # 7. The app's own close.
+  Write-Trace 'close'
   try { Close-FoundryApp -App $app; $summary['closedByApp'] = $true } catch { $problems.Add("the window did not close: $($_.Exception.Message)") }
 } catch {
+  Write-Trace "drive error: $($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))"
   $problems.Add("drive error: $($_.Exception.Message)")
 } finally {
   if ($app) { Stop-FoundryApp -App $app }
 }
 
-$summary['stops'] = @($stops)
-$summary['problems'] = @($problems)
+$summary['stops'] = $stops.ToArray()
+$summary['problems'] = $problems.ToArray()
 $summary['result'] = if ($problems.Count -eq 0) { 'passed' } else { 'failed' }
+Write-Trace "summary: $($summary['result'])"
 $json = $summary | ConvertTo-Json -Depth 6
 Set-Content -LiteralPath (Join-Path $Out 'keyboard-only.json') -Value $json -Encoding utf8
 Write-Host $json
 Write-Host "Document Change Evidence keyboard-only drive: $($summary['result']). Problems: $($problems.Count)."
-foreach ($p in $problems) { Write-Host "  problem: $p" }
+foreach ($p in $problems.ToArray()) { Write-Host "  problem: $p" }
 if ($problems.Count -gt 0) { exit 1 }
