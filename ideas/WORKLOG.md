@@ -868,3 +868,7 @@ Entry format:
 - Store: `local-ai-workbench` is Live per the tracker; no Store step taken.
 - Owner action needed: none new; the owner items in the 16:11 entry stand.
 - Next run: unchanged (the 16:11 entry's next step: Document Change Evidence at 150% scale).
+
+## 2026-12-27 20:11 (local) — improvement — IN PROGRESS
+- Start: `gh pr list --state open` returned no open PR; the newest entry on origin/main was DONE (2026-12-27 16:40); no entry was IN PROGRESS. Fetched origin over HTTPS (origin/main eaa1da7; the `origin` remote still uses SSH and fails from this account). Worked in worktree `.claude/wt1227e`, branch `idea-loop/2026-12-27-document-change-dpi-150`.
+- Plan: Document Change Evidence (`local-ai-workbench`, rank 2) at 150%: the default window size (ROADMAP, Platform: fields cut off at 150%) and the keyboard-only drive at 150% (the 16:11 entry's next step). Focus app; extension of existing work, no registry record.
