@@ -12,6 +12,7 @@ Inventory checked 2026-12-24 from all 20 `apps/*/app.foundry.json` manifests (`t
 - `reference-counter` is internal and `theme-schedule` is on commercial HOLD. They remain visible in this tracker; neither is currently eligible for a public Store submission.
 - Follow the product-first release sequence in [the roadmap](ROADMAP.md): qualify the platform canary, then Invoice Inbox, then consider further products against their individual gates. Do not reserve names more than three months before a near-term submission.
 - Listing claims check (2026-12-26, read only): the repo's `store/listing.json` of all 15 live projects says their data is "never uploaded". Repo evidence of a no-upload check exists only for `local-ai-workbench` (a test-endpoint release-candidate check, 2026-12-26). The other 14 stay unverified until the owner decides the gate; see the 2026-12-26 16:12 work-log entry.
+- ClipBox claim check (2026-12-28, test build, two CI runs): no snippet text in any file under the user's app data, TEMP, Documents, Desktop or Downloads, and no socket owned by the app. The release build keeps an install ID and an anonymous usage queue on disk, so the feature line "Nothing is saved to disk" is not accurate for it as worded; the owner decides the wording (`apps/clipbox/PRODUCT.md`, 2026-12-28 section). The release-candidate upload check is not run yet.
 
 ## App-by-app status
 
