@@ -220,3 +220,22 @@ Measured on GitHub's Windows runner (published x64 exe, no telemetry values):
 - Composite head 54e5e4a, run [52351356879](https://github.com/RunLumi/windows-foundry/actions/runs/52351356879): all six default-window gates pass (the closed window and the review open, at 100% on 1024 x 768, at 100% and at 150% on 1920 x 1080), and the keyboard-only drive at 150% passes with 0 problems. The run took 42 s.
 
 Not verified: 200% scale, high contrast and the dark theme with the review open, Narrator, ARM64, the installed package, and a screen shorter than the default window. The keyboard drive opens the review and reaches its User PATH field at 150%; it does not check where focus is when the page scrolls.
+
+## Dark and high contrast with the PATH review open (2026-12-29)
+Drive: [default-window.ps1](tests/ui/default-window.ps1) with `-ExpandReview` and either `-AppTheme Dark` or `-HighContrast <scheme>`. The composite [dpi-scale-gates.ps1](tests/ui/dpi-scale-gates.ps1) runs them after its other gates: the dark theme and the four Windows high contrast schemes (High Contrast Black, High Contrast White, High Contrast #1 and #2) at 100% on 1024 x 768 and at 150% on 1920 x 1080. Every mode runs the layout checks of the light theme: the window and its controls, the Diagnosis box with at least 100 DIPs visible at the top, and the review's controls and the status line at the bottom, before and after Refresh.
+
+Every saved image is also checked. The dark theme's median luminance must be below 0.25. In a high contrast scheme the window must be drawn only in system colours: no more than 0.5% of pixels off the scheme's palette, and no more than 0.5% in filled areas of another colour. The scheme must apply, which means its window and window text colours equal its theme file's. The setting is restored in a finally block. The drive refuses to change it outside GitHub Actions unless `-AllowSystemChanges` is given.
+
+Results (GitHub's Windows runner, `ui-capture.yml`, run [52387561740](https://github.com/RunLumi/windows-foundry/actions/runs/52387561740), head 6ade311, published x64 exe with no telemetry values): all 17 gates of the composite passed with 0 problems.
+- Dark theme at both scales: median luminance 0.051 in all four images.
+- High contrast, all four schemes at both scales: each scheme applied (High Contrast Black by the clean method, the other three by the recorded name). Off-palette pixels 0.03% to 0.04%; pixels in filled off-palette areas 0.001% to 0.007%.
+- The keyboard-only core task at 150% passed in the same run.
+
+Controls (two test branches, both deleted after their runs):
+- Control 1: a fixed gray background on the Diagnosis box (run [52388691270](https://github.com/RunLumi/windows-foundry/actions/runs/52388691270), head dde0fa8). The gray shows in the dark theme's image. In High Contrast Black Windows replaces it with the system colour, so the high contrast gates pass, as they should.
+- Control 2: a fixed gray background on the root panel (run [52389838471](https://github.com/RunLumi/windows-foundry/actions/runs/52389838471), head d22e9df). The dark gates fail at both scales, with median luminance 0.502 and 0.518 against a limit of 0.25, so the dark check sees a real background change. The high contrast gates still pass, because Windows forces system colours over an explicit Background on these panels too.
+So in high contrast the palette check cannot see an explicit XAML colour in this app. It would see drawing that Windows does not override, such as custom-drawn content. That case is not tested.
+
+Finding for owner review (not changed): in the High Contrast Black screenshot the text labels sit on gray boxes: the title, the field labels and the Diagnosis label. The gate passes because the boxes use system colours, and it does not check which background a text sits on. Document Change Evidence has the same finding ([its PRODUCT.md](../local-ai-workbench/PRODUCT.md), 2026-12-28, finding 2), and the owner decision is the same: whether the boxes are wanted. A text-background check would catch them. Layout and colours change only after the owner decides.
+
+Not verified: 200% scale (the runner's largest mode allows 175%); Narrator; ARM64; the installed package; a standard user; the release build with its telemetry values; the text-background check above. The live Store version (1.0.0) does not include this change, and a new package needs the owner's authorization.
