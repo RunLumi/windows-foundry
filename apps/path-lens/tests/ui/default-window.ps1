@@ -12,11 +12,12 @@ The window is measured by its DWM extended frame (the visible window, without th
 physical pixels divided by the scale. The drive writes default-window.json, with every measured rectangle in DIPs, and
 launch.png. Exit code 0 means every check passed.
 
-With -ExpandReview the drive also opens the PATH review (the expander under the status fields), as a user does. It checks, as
-the review opens and again after Refresh (which only reads PATH), that Settings, the command box, Shell, Working folder,
-Diagnose, Copy report, the PATH review header and the status line are fully inside the window; that the review's Refresh,
-Copy user proposal, Summary, User PATH and System PATH are fully inside it; and that the Diagnosis box still shows at least
-100 DIPs. It writes expanded.png and expanded-refreshed.png.
+With -ExpandReview the drive also opens the PATH review (the expander under the status fields), as a user does. The page
+scrolls while the review is open. With the page at the top, as the review opens, Settings, the command box, Shell, Working
+folder, Diagnose, Copy report and the review's title are fully inside the window, and the Diagnosis box shows at least 100
+DIPs. With the page scrolled to the bottom, as the review opens and after Refresh (which only reads PATH), the review's
+Refresh, Copy user proposal, Summary, User PATH and System PATH and the status line are fully inside the window. It writes
+expanded.png, expanded-bottom.png and expanded-refreshed-bottom.png.
 
 Usage: pwsh -File default-window.ps1 -Exe <PathLens.App.exe> [-Out <folder>] [-ScalePercent 100] [-ExpandReview]
 #>
@@ -112,33 +113,67 @@ function Get-PathReviewCandidates($App) {
   }
 }
 
-function Measure-ExpandedReview($App, [string]$Label, $Window) {
-  # With the review open: the fields that must stay fully inside the window, the review's own controls, and the Diagnosis box,
-  # which must show at least 100 DIPs. A control with no bounds is reported with its IsOffscreen flag. Each problem names the
-  # state it was found in ("as opened" or "after Refresh").
+function Get-PathReviewTitle($App) {
+  # The review's title is its header text, a Text element named "PATH review...". The header Button spans the whole review.
+  $all = $App.Window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
+  foreach ($e in $all) {
+    if ($e.Current.Name -match '^PATH review' -and $e.Current.ControlType.ProgrammaticName -eq 'ControlType.Text' -and -not $e.Current.BoundingRectangle.IsEmpty) { return $e }
+  }
+  throw 'Element not found by name: ^PATH review (text)'
+}
+
+function Set-PageScroll($Page, [double]$Percent) {
+  # Scrolls the page to the top (0) or to the bottom (100) and waits until it is there. A page that does not scroll has
+  # everything in view already, so there is nothing to do.
+  $pattern = $Page.GetCurrentPattern([Windows.Automation.ScrollPattern]::Pattern)
+  if ($pattern.Current.VerticalScrollPercent -lt 0) { return }
+  $pattern.SetScrollPercent(-1, $Percent)
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  do {
+    $now = $Page.GetCurrentPattern([Windows.Automation.ScrollPattern]::Pattern).Current.VerticalScrollPercent
+    if ([math]::Abs($now - $Percent) -lt 1) { return }
+    Start-Sleep -Milliseconds 100
+  } while ($clock.ElapsedMilliseconds -lt 5000)
+  throw "The page did not scroll to $Percent% (it is at $now%)"
+}
+
+function Test-ElementsInside([string]$Label, $Elements, $Window) {
+  # Each element must be fully inside the window. A control with no bounds is reported with its IsOffscreen flag.
+  foreach ($id in @($Elements.Keys)) {
+    $box = Get-FoundryElementBox $Elements[$id]
+    $text = if ($box.Empty) { "no bounds (IsOffscreen $($Elements[$id].Current.IsOffscreen))" } else { Format-Box $box }
+    $controls["$Label | $id"] = $text
+    if (-not (Test-FoundryBoxInside $box $Window)) { $problems.Add("${Label}: $id is not fully inside the window: $text") }
+  }
+}
+
+function Measure-ExpandedTop($App, [string]$Label, $Window) {
+  # The review open and the page at the top: the fields above the review and the review's title are fully inside the window,
+  # and the Diagnosis box shows at least 100 DIPs of its height.
   $elements = [ordered]@{}
-  foreach ($id in 'SettingsButton', 'Command', 'ShellChoice', 'WorkingFolder', 'Diagnose', 'CopyReport', 'Status') {
+  foreach ($id in 'SettingsButton', 'Command', 'ShellChoice', 'WorkingFolder', 'Diagnose', 'CopyReport') {
     $elements[$id] = Find-FoundryElement $App $id
   }
-  $elements['PATH review header'] = Get-PathReviewHeader $App
+  $elements['PATH review title'] = Get-PathReviewTitle $App
+  Test-ElementsInside $Label $elements $Window
+  $summary["pathReviewCandidates ($Label)"] = @(Get-PathReviewCandidates $App)
+  $diagnosis = Get-FoundryElementBox (Find-FoundryElement $App 'CommandReport')
+  $controls["$Label | CommandReport (Diagnosis)"] = Format-Box $diagnosis
+  $visible = Get-VisibleHeight $diagnosis $Window
+  $summary["diagnosisVisibleDip ($Label)"] = ConvertTo-Dip $visible
+  if ($visible -lt (100 * $f)) { $problems.Add("${Label}: the Diagnosis box shows $(ConvertTo-Dip $visible) DIP of its height inside the window (at least 100)") }
+}
+
+function Measure-ExpandedBottom($App, [string]$Label, $Window) {
+  # The review open and the page scrolled to the bottom: the review's own controls and the status line are fully inside the window.
+  $elements = [ordered]@{}
   $elements['Refresh'] = Find-FoundryElement $App 'Refresh' -ByName
   $elements['Copy user proposal'] = Find-FoundryElement $App 'Copy user proposal' -ByName
   $elements['Summary'] = Find-FoundryElement $App 'Summary'
   $elements['User PATH'] = Find-FoundryElement $App 'UserPath'
   $elements['System PATH'] = Find-FoundryElement $App 'MachinePath'
-  $elements['CommandReport (Diagnosis)'] = Find-FoundryElement $App 'CommandReport'
-  $summary["pathReviewCandidates ($Label)"] = @(Get-PathReviewCandidates $App)
-  foreach ($id in @($elements.Keys)) {
-    $box = Get-FoundryElementBox $elements[$id]
-    $text = if ($box.Empty) { "no bounds (IsOffscreen $($elements[$id].Current.IsOffscreen))" } else { Format-Box $box }
-    $controls["$Label | $id"] = $text
-    if ($id -eq 'CommandReport (Diagnosis)') { continue }
-    if (-not (Test-FoundryBoxInside $box $Window)) { $problems.Add("${Label}: $id is not fully inside the window: $text") }
-  }
-  $diagnosis = Get-FoundryElementBox $elements['CommandReport (Diagnosis)']
-  $visible = Get-VisibleHeight $diagnosis $Window
-  $summary["diagnosisVisibleDip ($Label)"] = ConvertTo-Dip $visible
-  if ($visible -lt (100 * $f)) { $problems.Add("${Label}: the Diagnosis box shows $(ConvertTo-Dip $visible) DIP of its height inside the window (at least 100)") }
+  $elements['Status'] = Find-FoundryElement $App 'Status'
+  Test-ElementsInside $Label $elements $Window
 }
 
 $app = $null
@@ -175,13 +210,20 @@ try {
     $summary['pathReviewOpened'] = Expand-PathReview $app
     [void](Find-FoundryElement $app 'UserPath')   # the review's controls are in the tree once it is open
     Start-Sleep -Milliseconds 800                  # the expand animation and the layout pass
+    $page = Get-FoundryScrollAncestor (Find-FoundryElement $app 'Status')
+    Set-PageScroll $page 0
     Save-FoundryWindowImage $app (Join-Path $Out 'expanded.png') | Out-Null
-    Measure-ExpandedReview $app 'as opened' (Get-FoundryWindowFrame -App $app)
+    Measure-ExpandedTop $app 'as opened' (Get-FoundryWindowFrame -App $app)
+    Set-PageScroll $page 100
+    Save-FoundryWindowImage $app (Join-Path $Out 'expanded-bottom.png') | Out-Null
+    Measure-ExpandedBottom $app 'as opened, scrolled to the bottom' (Get-FoundryWindowFrame -App $app)
     (Find-FoundryElement $app 'Refresh' -ByName).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     Wait-FoundryText $app 'Summary' -Pattern 'Refresh to inspect PATH' -Not | Out-Null
     Start-Sleep -Milliseconds 800
-    Save-FoundryWindowImage $app (Join-Path $Out 'expanded-refreshed.png') | Out-Null
-    Measure-ExpandedReview $app 'after Refresh' (Get-FoundryWindowFrame -App $app)
+    Set-PageScroll $page 100
+    Save-FoundryWindowImage $app (Join-Path $Out 'expanded-refreshed-bottom.png') | Out-Null
+    Measure-ExpandedBottom $app 'after Refresh, scrolled to the bottom' (Get-FoundryWindowFrame -App $app)
+    Set-PageScroll $page 0
   }
 } catch {
   $problems.Add("drive error: $($_.Exception.Message)")
