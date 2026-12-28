@@ -162,6 +162,8 @@ Add-Type -Namespace MacroNoKeys -Name Probe -MemberDefinition @'
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hwnd, System.Text.StringBuilder text, int max);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder text, int max);
+[DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hwnd, int index);
+[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
 '@
 
 function Get-PointerProbe([int]$X, [int]$Y, [int]$AppProcessId) {
@@ -182,7 +184,8 @@ function Get-PointerProbe([int]$X, [int]$Y, [int]$AppProcessId) {
   } catch {
     $element = "error: $($_.Exception.Message)"
   }
-  "top window title '$($title.ToString())' class '$($class.ToString())' pid $processId (app: $($processId -eq $AppProcessId)); element $element"
+  $topmost = [bool]([MacroNoKeys.Probe]::GetWindowLong($top, -20) -band 0x8)
+  "top window title '$($title.ToString())' class '$($class.ToString())' pid $processId (app: $($processId -eq $AppProcessId)) topmost $topmost; element $element"
 }
 
 function Save-ScreenImage([string]$Path) {
@@ -251,6 +254,12 @@ try {
   Start-Sleep -Milliseconds 400
   $armed = Get-FoundryValue $app 'Status'
   Add-Check 'record-started' ($armed -like 'Point at the control*') $armed
+  # The target must be the window under the pointer when the app reads it. It is topmost, but the app's window was
+  # above it on the runner, so the target is moved to the top of the topmost band and brought to the front.
+  $targetHandle = [IntPtr]$target.Window.Current.NativeWindowHandle
+  $placed = [MacroNoKeys.Probe]::SetWindowPos($targetHandle, [IntPtr]::new(-1), 0, 0, 0, 0, [uint32](0x0001 -bor 0x0002 -bor 0x0040))
+  Assert-FoundryForeground $target
+  Write-Step 'target-placed' @{ setWindowPos = $placed; topmost = [bool]([MacroNoKeys.Probe]::GetWindowLong($targetHandle, -20) -band 0x8) }
   $approve = Find-FoundryElement $target 'ApproveButton'
   $box = Get-FoundryElementBox $approve
   if ($box.Empty) { throw 'The target button has no bounds, so the pointer cannot be placed on it.' }
