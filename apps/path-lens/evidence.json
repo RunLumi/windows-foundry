@@ -11,6 +11,14 @@
       "date": "2026-12-19",
       "source": "PRODUCT.md#real-shell-cases-ported-from-the-resolver-branch-2026-12-19",
       "public": true
+    },
+    {
+      "id": "keyboard-only-core-task",
+      "result": "Keyboard-only drive of the core task passes on the published x64 exe: launch focus on the command box, a closed Tab order both ways, Diagnose and Copy report by Enter with focus kept, the PATH review and Settings by keyboard, every control and focus stop named (run 52265444557, commit 42e68ff). Two defects found and fixed.",
+      "caveat": "GitHub's Windows runner at 100% scale and the default window only, with a build that has no telemetry values. Not measured here: Narrator, 150% and 200% scale, high contrast, the dark theme in this drive, ARM64.",
+      "date": "2026-12-28",
+      "source": "PRODUCT.md#keyboard-only-core-task-2026-12-28",
+      "public": false
     }
   ]
 }

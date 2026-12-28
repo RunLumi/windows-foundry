@@ -139,3 +139,27 @@ Demand, read 2026-12-24: Stack Overflow questions with this error have 3.5M (pip
 Not tested: a home PC, Windows Terminal, the Environment Variables window, react-scripts, ng, ts-node, and this app on these cases.
 
 The public guide `/windows/guides/not-recognized-internal-external-command/` uses these results (`site/src/data/guides.ts`). Update both together.
+
+## Keyboard-only core task (2026-12-28)
+
+Drive: [keyboard-only.ps1](tests/ui/keyboard-only.ps1). It sends real key presses to the published exe and reads focus, names and the status line through UI Automation. It closes the window with the app's own close. It runs on GitHub's Windows runner: `gh workflow run ui-capture.yml -f slug=path-lens -f drive=apps/path-lens/tests/ui/keyboard-only.ps1`.
+
+Results:
+- Run [52264711501](https://github.com/RunLumi/windows-foundry/actions/runs/52264711501) on `2894a79` (before the fix): failed with one problem. Enter on Diagnose moved focus to the paste box (Observed). The app disabled the focused button while the diagnosis ran, and WinUI then moved focus to the next control.
+- Run [52265444557](https://github.com/RunLumi/windows-foundry/actions/runs/52265444557) on `42e68ff`: passed, 0 problems, drive exit 0 in 13.6 s.
+  - Launch focus is on Command, the first field. Before the fix no control had focus at launch.
+  - The Tab order is a closed loop in both directions: Settings, Command, Shell, Working folder, Diagnose, Observed, Diagnosis, the PATH review header, and back to Settings.
+  - Enter in Command diagnoses `cmd` ("Nothing was run and nothing was changed."); focus stays in Command.
+  - Tab to Diagnose and Enter: focus stays on Diagnose.
+  - Tab to Copy report and Enter: the status line says "Report copied."; focus stays on Copy report.
+  - The PATH review header opens with Enter (the drive also tries Space). Refresh reports the user entries; Tab reaches the user PATH field.
+  - Settings opens with Enter. In this build the usage switch is disabled, so focus goes to the privacy link; Escape returns focus to Settings.
+  - Every interactive control and every focus stop is named (`accessibilityIssues` is empty). The launch capture (light theme) lists 0 unnamed controls.
+
+Changes in `src/PathLens.App/MainWindow.xaml.cs`: Diagnose is no longer disabled during a run; a flag ignores a second request. Focus starts in Command on load and on activation, as in Document Change Evidence.
+
+Not verified: Narrator reading order; 150% and 200% scale, high contrast and the dark theme in this drive; ARM64; choosing the shell with the keyboard (the drive stops on Shell and does not change it); the release build with its telemetry values (this build has none, so the usage switch is disabled and focus goes to the privacy link).
+
+Findings for owner review, not changed in this run:
+- The launch capture opens at 754 x 512 DIPs at 96 dpi. With the PATH review collapsed, every control is inside the window, but the Diagnosis box shows about 30 px. With the review expanded, this drive does not measure whether its fields are inside the window. The default size at 150% (ROADMAP, Platform) stays open.
+- This drive does not check whether a focused control is on screen (UI Automation `IsOffscreen`).
