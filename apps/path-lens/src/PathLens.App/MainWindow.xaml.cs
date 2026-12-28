@@ -1,9 +1,13 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Microsoft.UI;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.Win32;
 using PathLens.Core;
 using Windows.ApplicationModel.DataTransfer;
+using Windows.Graphics;
 
 namespace PathLens.App;
 
@@ -16,10 +20,15 @@ public sealed partial class MainWindow : Window
     private Task<IReadOnlySet<string>?>? builtins;
     private bool diagnosing;
     private bool startedInFirstField;
+    // The default size in DIPs (device-independent pixels). Windows otherwise sizes a new window in physical pixels, so at 150%
+    // the same window has fewer DIPs for its content. SizeToDefault scales this size to the window's DPI.
+    private const int DefaultWidthDip = 960;
+    private const int DefaultHeightDip = 660;
 
     public MainWindow()
     {
         InitializeComponent();
+        SizeToDefault();
         Foundry.UsageStatistics.Bind(ShareUsageToggle);
         WorkingFolder.Text = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         // Keyboard users start in the command box, the first field, not on the unnamed window root.
@@ -32,6 +41,23 @@ public sealed partial class MainWindow : Window
         if (startedInFirstField) return;
         startedInFirstField = Command.Focus(FocusState.Programmatic);
     }
+
+    // Sets the default size, scaled to the window's DPI, and centers the window in the work area. The size is clamped to the
+    // work area, so a small screen still opens the window fully visible (with less room for the fields).
+    private void SizeToDefault()
+    {
+        WindowId id = AppWindow.Id;
+        uint dpi = GetDpiForWindow(Win32Interop.GetWindowFromWindowId(id));
+        double scale = (dpi == 0 ? 96 : dpi) / 96.0;
+        RectInt32 work = DisplayArea.GetFromWindowId(id, DisplayAreaFallback.Primary).WorkArea;
+        int width = Math.Min((int)Math.Round(DefaultWidthDip * scale), work.Width);
+        int height = Math.Min((int)Math.Round(DefaultHeightDip * scale), work.Height);
+        AppWindow.Resize(new SizeInt32(width, height));
+        AppWindow.Move(new PointInt32(work.X + (work.Width - width) / 2, work.Y + (work.Height - height) / 2));
+    }
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern uint GetDpiForWindow(nint window);
 
     private static string ReadValue(RegistryKey hive, string keyName, string name)
     {

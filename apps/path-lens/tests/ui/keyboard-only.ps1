@@ -11,7 +11,7 @@ close, not a key press. Steps:
      the app and named.
   2. Tab to Command, type "cmd" and press Enter there. The diagnosis must appear, the status line must say that nothing
      was run, and focus must stay on Command.
-  3. Tab to Diagnose and press Enter. The diagnosis must finish and focus must stay on Diagnose (the button is disabled
+  3. Tab to Diagnose and press Enter. The diagnosis must finish and focus must stay on Diagnose (the button stays enabled
      while it runs).
   4. Tab to Copy report and press Enter. The status line must say the report was copied, and focus must stay on it.
   5. Tab to the PATH review header and expand it with Enter (Space is tried when Enter does not expand it). Tab to Refresh
@@ -22,17 +22,23 @@ close, not a key press. Steps:
      focus stop the drive reached must be named.
   8. Close the window with the app's own close and check that the process exits.
 
-Usage: powershell -File keyboard-only.ps1 -Exe <PathLens.App.exe> [-Out <folder>]
+At -ScalePercent other than 100 the display's scale is set for the run and restored afterwards. The app must report
+96 x scale / 100 dpi on its launch capture (launch.png), so a run at another scale fails rather than testing the wrong size.
+dpi-scale-gates.ps1 runs it at 150% on a 1920 x 1080 display.
+
+Usage: powershell -File keyboard-only.ps1 -Exe <PathLens.App.exe> [-Out <folder>] [-ScalePercent 100]
 Writes keyboard-only.json and trace.log to <Out> (on GitHub Actions: ui-capture\path-lens\keyboard-only, which the
 workflow uploads) and prints the summary. Exit code 0 means every check passed.
 #>
 param(
   [Parameter(Mandatory)][string]$Exe,
-  [string]$Out = ''
+  [string]$Out = '',
+  [ValidateRange(100, 300)][int]$ScalePercent = 100
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
 Import-Module (Join-Path $repo 'tools\uitest\FoundryUi.psm1') -Force
+Import-Module (Join-Path $repo 'tools\uitest\FoundryDisplay.psm1') -Force
 if (-not $Out) {
   $Out = if ($env:GITHUB_ACTIONS) { Join-Path $repo 'ui-capture\path-lens\keyboard-only' } else { Join-Path ([IO.Path]::GetTempPath()) 'command-doctor-keyboard' }
 }
@@ -116,11 +122,19 @@ function Test-Order($Actual, $Expected, [string]$What) {
 }
 
 $app = $null
+$previousScale = $null
 try {
+  if ($ScalePercent -ne 100) { $previousScale = Set-FoundryDpiScale -Percent $ScalePercent }
   $app = Start-FoundryApp -Exe $Exe
   Maximize-FoundryWindow -App $app
   Assert-FoundryForeground -App $app
   Start-Sleep -Milliseconds 500
+  # The app must be drawn at the requested scale (96 dpi x scale / 100); the launch capture is kept as evidence.
+  $launchShot = Save-FoundryWindowImage $app (Join-Path $Out 'launch.png')
+  $summary['scalePercent'] = $ScalePercent
+  $summary['dpi'] = $launchShot.Dpi
+  $expectedDpi = [int](96 * $ScalePercent / 100)
+  if ($launchShot.Dpi -ne $expectedDpi) { $problems.Add("the app reports $($launchShot.Dpi) dpi, not $expectedDpi for a $ScalePercent% display") }
   Write-Trace 'window ready'
   $launch = Get-FoundryFocus $app
   $summary['launchFocus'] = if ($launch.InApp -and $launch.AutomationId) { "$($launch.Name) ($($launch.AutomationId))" } else { 'none' }
@@ -233,6 +247,9 @@ try {
   $problems.Add("drive error: $($_.Exception.Message)")
 } finally {
   if ($app) { Stop-FoundryApp -App $app }
+  if ($null -ne $previousScale) {
+    try { Set-FoundryDpiScale -Percent $previousScale | Out-Null } catch { $problems.Add("restoring the display scale failed: $($_.Exception.Message)") }
+  }
 }
 
 $summary['stops'] = $stops.ToArray()
