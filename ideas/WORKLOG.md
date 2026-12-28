@@ -923,3 +923,18 @@ Entry format:
 - Findings for owner review: the release build of ClipBox keeps an install ID and an anonymous usage queue on disk, so "Nothing is saved to disk" is not accurate for it as worded (`apps/clipbox/PRODUCT.md`, 2026-12-28).
 - Owner action needed: (1) ClipBox wording "Nothing is saved to disk": options (a), (b) or (c) in `apps/clipbox/PRODUCT.md` (2026-12-28); a changed listing may need certification; (2) Document Change Evidence: whether the gray boxes behind text in High Contrast Black are wanted (PRODUCT.md, 2026-12-28, finding 2), and whether both fields fit at the default size (2026-12-27); (3) Invoice Inbox: the certification result and vetting in Partner Center (not live by the public catalog at 04:14 local); (4) "never uploaded" for the other live listings (2026-12-26 16:12, item 1) is still open; (5) carried forward: the MSIX undo journal in `LocalCache`, the empty category folders undo leaves, `drive-doc.ps1` not in the repository, a Narrator run and the 200% scale check; (6) optional: switch the main checkout's `origin` to HTTPS (it uses SSH and fails from this account; the repository is RunLumi/windows-foundry) and commit or discard its `site/i18n-batch1` work, which this run left alone.
 - Next run: macro-recorder's "Never records your keystrokes": a source and binary check that the app imports no global keyboard API, plus a drive that types into another window while the app is open and checks that the typed text reaches no file, and record the result in its PRODUCT.md and evidence.json. If the owner has answered item 1, first apply that answer to the ClipBox claim.
+
+## 2026-12-28 08:16 (local) — improvement — IN PROGRESS
+- Overlap guard: `gh pr list --state open --label idea-loop` returned no open PR; the newest entry on origin/main was DONE (2026-12-28 04:30); no entry was IN PROGRESS. Fetched origin over HTTPS (origin/main 3e3cef5; the `origin` remote still uses SSH and fails from this account). Worked in detached worktree `.claude/wt1228`, branch `idea-loop/2026-12-28-macro-recorder-no-keystrokes`. The main checkout (branch `site/i18n-batch1`) has another session's uncommitted work and was not touched.
+- Plan: macro-recorder (`macro-recorder`, Reliable Checklist Macro, live in the Store since 2026-12-24) claims "Never records your keystrokes" (`apps/macro-recorder/store/listing.json`). This is the owner's item 3 (2026-12-26 16:12 entry) and the 04:30 next step. A static check of the published exe and the app's source for keyboard-capture and input-injection APIs, plus a drive that records a button in a synthetic target window and types a fresh marker into that window while the app is open. Focus app; extension of existing work, no registry record.
+- Ideas considered:
+  - macro-recorder "Never records your keystrokes" (owner item 3; 04:30 next step): taken.
+  - Document Change Evidence (rank 2, live): the gray boxes in High Contrast Black (00:16 next step) not taken; whether the boxes are wanted is the owner's call (PRODUCT.md, 2026-12-28, finding 2).
+  - Invoice Inbox (rank 1, in certification): no checklist item left that an unattended run can finish (12:11 entry).
+  - ClipBox "Nothing is saved to disk" wording: owner decision pending (04:30 entry, item 1); not taken.
+  - OFL-08 Table Cleaner and OFL-11 offline budget: not taken; no new evidence.
+- Work: in progress.
+- PR: pending.
+- Store: `macro-recorder` is Live per the tracker on origin/main (since 2026-12-24, Store ID `9NSDFP45TLHV`, version 1.0.0). Not re-checked in Partner Center; no Store step taken.
+- Owner action needed: pending.
+- Next run: pending.
