@@ -51,6 +51,22 @@
       "date": "2026-12-29",
       "source": "PRODUCT.md#layout-change-the-form-scrolls-2026-12-29",
       "public": false
+    },
+    {
+      "id": "dark-and-high-contrast-review-open",
+      "result": "At the default window size with the PATH review open, the dark theme and the four Windows high contrast schemes pass the layout and colour gates at 100% on 1024 x 768 and 150% on 1920 x 1080 (17 gates, 0 problems). Dark median luminance is 0.051. In high contrast, 0.03% to 0.04% of pixels are off-palette and 0.001% to 0.007% are in filled off-palette areas (limit 0.5%).",
+      "caveat": "GitHub's Windows runner only, with a build that has no telemetry values. The gray boxes behind the text labels in High Contrast Black use system colours, so the gate passes; the owner decides whether they are wanted. Not measured: 200% scale, Narrator, ARM64, the installed package, a standard user.",
+      "date": "2026-12-29",
+      "source": "PRODUCT.md#dark-and-high-contrast-with-the-path-review-open-2026-12-29",
+      "public": false
+    },
+    {
+      "id": "gate-control-root-background",
+      "result": "A fixed gray root background fails the dark gates on the runner (median luminance 0.502 and 0.518, limit 0.25). Windows high contrast forces system colours over it, so the high contrast gates still pass (control run 52389838471, head d22e9df).",
+      "caveat": "A control on a test branch that was deleted after its runs. It shows that the dark check detects a background change, and that the high contrast check cannot see an explicit XAML colour in this app. Custom-drawn content in high contrast is not tested.",
+      "date": "2026-12-29",
+      "source": "PRODUCT.md#dark-and-high-contrast-with-the-path-review-open-2026-12-29",
+      "public": false
     }
   ]
 }
