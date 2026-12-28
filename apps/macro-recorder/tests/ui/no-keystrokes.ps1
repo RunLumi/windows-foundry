@@ -154,6 +154,50 @@ function Get-WindowTexts($App) {
   }
 }
 
+Add-Type -AssemblyName WindowsBase, System.Drawing, System.Windows.Forms
+Add-Type -Namespace MacroNoKeys -Name Probe -MemberDefinition @'
+[StructLayout(LayoutKind.Sequential)] public struct Pt { public int X; public int Y; }
+[DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(Pt point);
+[DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hwnd, System.Text.StringBuilder text, int max);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder text, int max);
+'@
+
+function Get-PointerProbe([int]$X, [int]$Y, [int]$AppProcessId) {
+  # Diagnostic only: the top-level window and the UI Automation element under the pointer, as the app would read them.
+  $point = [MacroNoKeys.Probe+Pt]::new()
+  $point.X = $X
+  $point.Y = $Y
+  $top = [MacroNoKeys.Probe]::GetAncestor([MacroNoKeys.Probe]::WindowFromPoint($point), 2)
+  $processId = [uint32]0
+  [void][MacroNoKeys.Probe]::GetWindowThreadProcessId($top, [ref]$processId)
+  $title = [Text.StringBuilder]::new(512)
+  [void][MacroNoKeys.Probe]::GetWindowText($top, $title, 512)
+  $class = [Text.StringBuilder]::new(256)
+  [void][MacroNoKeys.Probe]::GetClassName($top, $class, 256)
+  try {
+    $found = [Windows.Automation.AutomationElement]::FromPoint([System.Windows.Point]::new($X, $Y))
+    $element = "$($found.Current.ControlType.ProgrammaticName) name '$($found.Current.Name)' id '$($found.Current.AutomationId)' pid $($found.Current.ProcessId)"
+  } catch {
+    $element = "error: $($_.Exception.Message)"
+  }
+  "top window title '$($title.ToString())' class '$($class.ToString())' pid $processId (app: $($processId -eq $AppProcessId)); element $element"
+}
+
+function Save-ScreenImage([string]$Path) {
+  $bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $bitmap = [Drawing.Bitmap]::new($bounds.Width, $bounds.Height)
+  $graphics = [Drawing.Graphics]::FromImage($bitmap)
+  try {
+    $graphics.CopyFromScreen($bounds.Location, [Drawing.Point]::Empty, $bounds.Size)
+    $bitmap.Save($Path, [Drawing.Imaging.ImageFormat]::Png)
+  } finally {
+    $graphics.Dispose()
+    $bitmap.Dispose()
+  }
+}
+
 try {
   # 1. Static checks: the exe and the source name no keyboard-capture or input-injection function.
   $exeFound = @(Find-NamesInFile $Exe $keyboardNames)
@@ -204,6 +248,9 @@ try {
   Maximize-FoundryWindow $app
   Write-Step 'launched' @{ startupMs = $app.StartupMs }
   Invoke-FoundryButton $app 'RecordClick'
+  Start-Sleep -Milliseconds 400
+  $armed = Get-FoundryValue $app 'Status'
+  Add-Check 'record-started' ($armed -like 'Point at the control*') $armed
   $approve = Find-FoundryElement $target 'ApproveButton'
   $box = Get-FoundryElementBox $approve
   if ($box.Empty) { throw 'The target button has no bounds, so the pointer cannot be placed on it.' }
@@ -211,8 +258,19 @@ try {
   $pointY = [int](($box.Top + $box.Bottom) / 2)
   [void][MacroNoKeys.Mouse]::SetCursorPos($pointX, $pointY)
   Write-Step 'pointer-on-target' @{ x = $pointX; y = $pointY }
-  $clickText = Wait-FoundryText $app 'ClickStep' -Pattern '^Press ' -TimeoutMs 20000
-  Add-Check 'control-recorded-on-target' (($clickText -match '^Press "Approve"') -and $clickText.Contains($targetTitle)) ''
+  # What is under the pointer while the app counts down and reads it. Diagnostic only, not a check.
+  $probes = [Collections.Generic.List[string]]::new()
+  for ($i = 0; $i -lt 8; $i++) {
+    Start-Sleep -Milliseconds 500
+    $probes.Add((Get-PointerProbe $pointX $pointY $app.Process.Id))
+  }
+  Write-Step 'pointer-probes' @{ samples = @($probes) }
+  Save-ScreenImage (Join-Path $Out 'screen-at-record.png')
+  $clickText = ''
+  try { $clickText = Wait-FoundryText $app 'ClickStep' -Pattern '^Press ' -TimeoutMs 8000 } catch { $clickText = Get-FoundryValue $app 'ClickStep' }
+  $status = Get-FoundryValue $app 'Status'
+  Write-Step 'record-result' @{ status = $status; clickStep = $clickText }
+  Add-Check 'control-recorded-on-target' (($clickText -match '^Press "Approve"') -and $clickText.Contains($targetTitle)) $status
 
   Assert-FoundryForeground $target
   (Find-FoundryElement $target 'NotesBox').SetFocus()
