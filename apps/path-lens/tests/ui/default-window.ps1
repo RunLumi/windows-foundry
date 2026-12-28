@@ -19,24 +19,64 @@ DIPs. With the page scrolled to the bottom, as the review opens and after Refres
 Refresh, Copy user proposal, Summary, User PATH and System PATH and the status line are fully inside the window. It writes
 expanded.png, expanded-bottom.png and expanded-refreshed-bottom.png.
 
-Usage: pwsh -File default-window.ps1 -Exe <PathLens.App.exe> [-Out <folder>] [-ScalePercent 100] [-ExpandReview]
+With -AppTheme Light or Dark, the drive sets the per-user app theme before it starts the app and checks that the window's median
+luminance follows it (above 0.75 for Light, below 0.25 for Dark). With -HighContrast and one of Windows' four high contrast scheme
+names ("High Contrast Black", "High Contrast White", "High Contrast #1" or "High Contrast #2"), it turns high contrast on with that
+scheme before it starts the app and checks that the scheme applied. In either mode every saved image is checked: in a high contrast
+scheme the window must be drawn only in system colours (no off-palette pixels and no filled areas in another colour, as
+file-organizer's themes.ps1 checks them; the helpers are in tools/uitest/FoundryContrast.psm1). Both settings are per user, and the
+drive changes them, so it refuses to run outside GitHub Actions unless -AllowSystemChanges is given. The app theme, the high
+contrast setting and its scheme values are restored in a finally block, even when a check fails.
+
+Usage: pwsh -File default-window.ps1 -Exe <PathLens.App.exe> [-Out <folder>] [-ScalePercent 100] [-ExpandReview] [-AppTheme Light|Dark | -HighContrast <scheme>] [-AllowSystemChanges]
 #>
 param(
   [Parameter(Mandatory)][string]$Exe,
   [string]$Out = $(if ($env:GITHUB_WORKSPACE) { Join-Path $env:GITHUB_WORKSPACE 'ui-capture\path-lens\default-window' } else { Join-Path ([IO.Path]::GetTempPath()) 'command-doctor-default-window' }),
   [ValidateRange(100, 300)][int]$ScalePercent = 100,
-  [switch]$ExpandReview
+  [switch]$ExpandReview,
+  [ValidateSet('Light', 'Dark')][string]$AppTheme,
+  [ValidateSet('High Contrast Black', 'High Contrast White', 'High Contrast #1', 'High Contrast #2')][string]$HighContrast,
+  [double]$MaxOffPalette = 0.005,
+  [switch]$AllowSystemChanges
 )
 $ErrorActionPreference = 'Stop'
+if ($AppTheme -and $HighContrast) { throw 'Pass -AppTheme or -HighContrast, not both.' }
+if (($AppTheme -or $HighContrast) -and -not $env:GITHUB_ACTIONS -and -not $AllowSystemChanges) { throw 'This drive changes the app theme or Windows high contrast. Run it on GitHub Actions, or pass -AllowSystemChanges.' }
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
 Import-Module (Join-Path $repo 'tools\uitest\FoundryUi.psm1') -Force
 Import-Module (Join-Path $repo 'tools\uitest\FoundryDisplay.psm1') -Force
+Import-Module (Join-Path $repo 'tools\uitest\FoundryContrast.psm1') -Force
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Exe = (Resolve-Path $Exe).Path
 $f = $ScalePercent / 100.0   # physical pixels per DIP
 $problems = [Collections.Generic.List[string]]::new()
-$summary = [ordered]@{ exe = $Exe; scalePercent = $ScalePercent }
+$summary = [ordered]@{ exe = $Exe; scalePercent = $ScalePercent; appTheme = $AppTheme; highContrast = $HighContrast }
 $controls = [ordered]@{}
+# The Windows high contrast schemes by the name Windows shows, and their theme files (in %WINDIR%\Resources\Ease of Access Themes).
+$themeFiles = @{ 'High Contrast Black' = 'hcblack.theme'; 'High Contrast White' = 'hcwhite.theme'; 'High Contrast #1' = 'hc1.theme'; 'High Contrast #2' = 'hc2.theme' }
+$script:palette = $null   # the scheme's system colours, read once it has applied
+$hcBefore = Get-FoundryHighContrast
+$hcRegistryBefore = Get-FoundryHighContrastRegistry
+$hcChanged = $false
+$themeBefore = $null
+$themeChanged = $false
+
+function Test-Appearance([string]$Label, $Shot) {
+  <# A saved image of the window. In a high contrast scheme it must be drawn only in system colours; with a theme it must
+     follow the theme's luminance. Adds a problem for each check that fails. #>
+  if ($HighContrast) {
+    $pal = Test-FoundryPalette -Path $Shot.Path -Width $Shot.Width -Palette $script:palette
+    $summary["colours ($Label)"] = [ordered]@{ offPalette = $pal.OffPalette; topOffPalette = $pal.TopOffPalette; filledOffPalette = $pal.FilledOffPalette; topFilledOffPalette = $pal.TopFilledOffPalette }
+    if ($pal.FilledOffPalette -gt $MaxOffPalette) { $problems.Add("${Label}: $([math]::Round($pal.FilledOffPalette * 100, 2))% of pixels are filled areas in colours that are not high contrast colours (limit $($MaxOffPalette * 100)%): $($pal.TopFilledOffPalette)") }
+    if ($pal.OffPalette -gt $MaxOffPalette) { $problems.Add("${Label}: $([math]::Round($pal.OffPalette * 100, 2))% of pixels are not high contrast colours (limit $($MaxOffPalette * 100)%): $($pal.TopOffPalette)") }
+  } elseif ($AppTheme) {
+    $lum = Get-FoundryMedianLuminance -Path $Shot.Path
+    $summary["luminance ($Label)"] = [math]::Round($lum, 3)
+    if ($AppTheme -eq 'Light' -and $lum -lt 0.75) { $problems.Add("${Label}: median luminance $([math]::Round($lum, 3)); the window does not follow the light theme") }
+    if ($AppTheme -eq 'Dark' -and $lum -gt 0.25) { $problems.Add("${Label}: median luminance $([math]::Round($lum, 3)); the window does not follow the dark theme") }
+  }
+}
 
 function ConvertTo-Dip([double]$Pixels) { [math]::Round($Pixels / $f, 1) }
 
@@ -180,10 +220,19 @@ $app = $null
 $previousScale = $null
 try {
   if ($ScalePercent -ne 100) { $previousScale = Set-FoundryDpiScale -Percent $ScalePercent }
+  if ($AppTheme) { $themeBefore = Set-FoundryAppTheme -Theme $AppTheme; $themeChanged = $true }
+  if ($HighContrast) {
+    $hcChanged = $true
+    $scheme = Set-FoundryHighContrastScheme -Scheme $HighContrast -ThemeFile $themeFiles[$HighContrast]
+    $summary['scheme'] = [ordered]@{ applied = $scheme.Applied; method = $scheme.Method; window = ('#{0:X6}' -f $scheme.Window); windowText = ('#{0:X6}' -f $scheme.WindowText) }
+    if (-not $scheme.Applied) { $problems.Add(('{0}: the scheme did not apply; its window and window text are #{1:X6} and #{2:X6}, and its theme file lists #{3:X6} and #{4:X6}' -f $HighContrast, $scheme.Window, $scheme.WindowText, $scheme.ExpectedWindow, $scheme.ExpectedWindowText)) }
+    $script:palette = Get-FoundryPalette
+  }
   $app = Start-FoundryApp -Exe $Exe
   Assert-FoundryForeground -App $app
   Start-Sleep -Milliseconds 800   # the first layout pass
   $launch = Save-FoundryWindowImage $app (Join-Path $Out 'launch.png')
+  Test-Appearance 'launch' $launch
   $summary['dpi'] = $launch.Dpi
   $expectedDpi = [int](96 * $ScalePercent / 100)
   if ($launch.Dpi -ne $expectedDpi) { $problems.Add("the app reports $($launch.Dpi) dpi, not $expectedDpi for a $ScalePercent% display") }
@@ -212,16 +261,16 @@ try {
     Start-Sleep -Milliseconds 800                  # the expand animation and the layout pass
     $page = Get-FoundryScrollAncestor (Find-FoundryElement $app 'Status')
     Set-PageScroll $page 0
-    Save-FoundryWindowImage $app (Join-Path $Out 'expanded.png') | Out-Null
+    Test-Appearance 'review open, page at the top' (Save-FoundryWindowImage $app (Join-Path $Out 'expanded.png'))
     Measure-ExpandedTop $app 'as opened' (Get-FoundryWindowFrame -App $app)
     Set-PageScroll $page 100
-    Save-FoundryWindowImage $app (Join-Path $Out 'expanded-bottom.png') | Out-Null
+    Test-Appearance 'review open, page at the bottom' (Save-FoundryWindowImage $app (Join-Path $Out 'expanded-bottom.png'))
     Measure-ExpandedBottom $app 'as opened, scrolled to the bottom' (Get-FoundryWindowFrame -App $app)
     (Find-FoundryElement $app 'Refresh' -ByName).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     Wait-FoundryText $app 'Summary' -Pattern 'Refresh to inspect PATH' -Not | Out-Null
     Start-Sleep -Milliseconds 800
     Set-PageScroll $page 100
-    Save-FoundryWindowImage $app (Join-Path $Out 'expanded-refreshed-bottom.png') | Out-Null
+    Test-Appearance 'after Refresh, page at the bottom' (Save-FoundryWindowImage $app (Join-Path $Out 'expanded-refreshed-bottom.png'))
     Measure-ExpandedBottom $app 'after Refresh, scrolled to the bottom' (Get-FoundryWindowFrame -App $app)
     Set-PageScroll $page 0
   }
@@ -229,6 +278,8 @@ try {
   $problems.Add("drive error: $($_.Exception.Message)")
 } finally {
   if ($app) { Stop-FoundryApp -App $app }
+  if ($hcChanged) { try { Restore-FoundryHighContrast -On $hcBefore -Registry $hcRegistryBefore } catch { $problems.Add("the high contrast setting could not be restored: $($_.Exception.Message)") } }
+  if ($themeChanged) { try { Restore-FoundryAppTheme $themeBefore } catch { $problems.Add("the app theme could not be restored: $($_.Exception.Message)") } }
   if ($null -ne $previousScale) {
     try { Set-FoundryDpiScale -Percent $previousScale | Out-Null } catch { $problems.Add("restoring the display scale failed: $($_.Exception.Message)") }
   }
