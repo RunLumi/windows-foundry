@@ -24,6 +24,7 @@ Jade is for the live route and the winning station. Problems on the line use sha
 - The route is vertical because order matters and paths are long. Each stop is one line with its scope (process, user or system).
 - All paths use Cascadia Mono 13 px with middle truncation and full text on focus.
 - The proposal is a side-by-side diff: current order and proposed order.
+- The form scrolls. With the PATH review open the page scrolls: the Diagnosis box keeps at least 160 DIPs above the review, and the review's controls and the status line are reached by scrolling down.
 
 ## States and motion
 - Empty: the line with its real stops and `Type a command to see where it resolves`.
