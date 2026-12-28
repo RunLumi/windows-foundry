@@ -42,3 +42,29 @@ See [V2 brief](../../docs/products/briefs/12-macro-recorder.md). Test source doe
 
 `foundry check macro-recorder`: 0 warnings, 13/13 tests (11 new for the replay rules).
 
+## Claim check: never records your keystrokes (2026-12-28)
+The Store listing (live since 2026-12-24) says "Never records your keystrokes" (`store/listing.json`, features). The owner's item of 2026-12-26 (work log, 16:12 entry) asked for a check or a wording change. This section is the check. It covers the published test build, built without telemetry values.
+
+`tests/ui/no-keystrokes.ps1` (with `typing-target.ps1`, a synthetic target window) runs on `ui-capture.yml` with `-f drive=apps/macro-recorder/tests/ui/no-keystrokes.ps1`. Two parts:
+- **Static.** The published exe and the app's source must name none of 14 keyboard-capture or input-injection functions: `SetWindowsHookEx`, `UnhookWindowsHookEx`, `CallNextHookEx`, `GetAsyncKeyState`, `GetKeyState`, `GetKeyboardState`, `GetRawInputData`, `GetRawInputBuffer`, `RegisterRawInputDevices`, `RegisterHotKey`, `SendInput`, `keybd_event`, `MapVirtualKey` and `ToUnicode`. A name matches as a whole name with an optional `Ex` and `W` or `A` suffix, so `IdnToUnicode` in the .NET runtime does not count. `GetCursorPos`, which the app uses to read the pointer, must be found first (positive control).
+- **Run.** The app is open and records the Approve button of the target window under the pointer. A fresh marker is then typed into the target's text box with real key presses. The marker must reach the target (so the keys were delivered), must be in no text or value of the app's window, and must be in no file under LocalAppData, AppData, TEMP, Documents, Desktop or Downloads, with the app open and after it closes. A control marker written under TEMP first shows that the file search finds a marker when one is there. The summary holds fingerprints only, never a marker.
+
+**Verified** on GitHub's Windows runner (`ui-capture.yml`, head 3963431, Windows Server 2025, x64):
+- run [52202806343](https://github.com/RunLumi/windows-foundry/actions/runs/52202806343): every check passed (exit 0). Static: 0 of 14 names in the exe and in 7 source files; `GetCursorPos` found in both. Run: the target's text box held all 36 characters of the marker; 0 of 28 text elements in the app's window held it; 0 files held it while the app was open (3,660 files, 1,204 MB searched) and 0 after it closed (the same count). The app created or changed no file in its own folders.
+
+**Earlier runs, kept as history:**
+- [52201452980](https://github.com/RunLumi/windows-foundry/actions/runs/52201452980) (head 0bd387e) failed at the recording step: the app read "Nothing usable was under the pointer", so the pointer was not over the target when the app read it.
+- [52202255071](https://github.com/RunLumi/windows-foundry/actions/runs/52202255071) (head c51a5fa) failed the same way. Its new pointer probes showed the app's own window as the top window at the pointer, with the target below it, although the target was set `Topmost`. The runner did not keep the target above the maximized app.
+- The fix (head 3963431) moves the target to the top of the topmost band with `SetWindowPos(HWND_TOPMOST)` and brings it forward after Record is armed. The probes then show the target on top and topmost. This is a drive change; the app is unchanged.
+
+**Limits** (state with any result):
+- Test build only. The release build keeps an install ID and an anonymous usage queue (event names and counts) under `%LOCALAPPDATA%\WindowsFoundry`, as the ClipBox check found for its build. No keystroke text is written there. The release build's network traffic is not checked.
+- The static check covers the app's own exe and source, not the Windows App SDK runtime DLLs next to the exe, which handle keys for the app's own windows.
+- The run covers one target window and one recorded button. Text typed into the app's own "Manual action to verify" box is step text: it is shown in the app and kept while the app is open, by design. This drive does not test that path.
+- The file search reads files only, not memory, the registry, the page file or other programs' stores. It matches UTF-8 and UTF-16LE text. 35 locked files and 19 files over 16 MB were listed and not read.
+- One run on GitHub's runner. Not run on ARM64, on the installed package, or on the owner's PC.
+
+**Wording (owner decision).** "Never records your keystrokes" holds for keystrokes typed into other windows, as far as this check goes. The app does keep text typed into its own step box while it is open, so the owner may prefer "Does not record keys you press in other apps". A listing change may need a new certification. The listing is unchanged in this run.
+
+**Not verified:** the release build and the installed package. The listing's other claims for this app, "Steps are kept only while the app is open" and "Your steps and window titles are never uploaded", are the next candidates for the same kind of check.
+
