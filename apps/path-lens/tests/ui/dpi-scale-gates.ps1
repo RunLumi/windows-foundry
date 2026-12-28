@@ -6,6 +6,11 @@ order, each in its own folder under -Out, and fails if any gate fails:
                                window measured 754 x 512 DIPs (default-window.ps1)
   default-window-100           the default window size at 100% on a 1920 x 1080 display (default-window.ps1)
   default-window-150           the default window size at 150% on a 1920 x 1080 display (default-window.ps1 -ScalePercent 150)
+  review-open-1024x768-100     the PATH review open at the default window size, on the 1024 x 768 display at 100%
+                               (default-window.ps1 -ExpandReview): with the page at the top, the Diagnosis box shows at least
+                               100 DIPs; with the page scrolled to the bottom, the review's controls and the status line are inside
+  review-open-100              the same on a 1920 x 1080 display at 100%
+  review-open-150              the same on a 1920 x 1080 display at 150%
   keyboard-only-150            the keyboard-only core task, maximized, at 150% on a 1920 x 1080 display
                                (keyboard-only.ps1 -ScalePercent 150)
 The mode is changed for each block and restored afterwards, even when a gate fails. Every gate runs even when an earlier one
@@ -33,13 +38,16 @@ function Invoke-Gate([string]$Name, [string]$Script, [string[]]$Arguments) {
 
 Invoke-FoundryAtDisplayScale -Width 1024 -Height 768 -Percent 100 -ScriptBlock {
   Invoke-Gate 'default-window-1024x768-100' 'default-window.ps1' @('-ScalePercent', '100')
+  Invoke-Gate 'review-open-1024x768-100' 'default-window.ps1' @('-ScalePercent', '100', '-ExpandReview')
 }
 Invoke-FoundryAtDisplayScale -Width 1920 -Height 1080 -Percent 100 -ScriptBlock {
   Invoke-Gate 'default-window-100' 'default-window.ps1' @('-ScalePercent', '100')
+  Invoke-Gate 'review-open-100' 'default-window.ps1' @('-ScalePercent', '100', '-ExpandReview')
 }
 Invoke-FoundryAtDisplayScale -Width 1920 -Height 1080 -Percent 150 -ScriptBlock {
   Invoke-Gate 'default-window-150' 'default-window.ps1' @('-ScalePercent', '150')
+  Invoke-Gate 'review-open-150' 'default-window.ps1' @('-ScalePercent', '150', '-ExpandReview')
   Invoke-Gate 'keyboard-only-150' 'keyboard-only.ps1' @('-ScalePercent', '150')
 }
 if ($failed.Count) { throw "Command Doctor default-window and scale gates failed: $($failed -join ', ')" }
-Write-Host 'PASS: default-window gates at 100% on 1024 x 768 and 1920 x 1080, and at 150% on 1920 x 1080, with the keyboard drive at 150%'
+Write-Host 'PASS: default-window gates at 100% on 1024 x 768 and 1920 x 1080, and at 150% on 1920 x 1080, with the PATH review open at each size, and the keyboard drive at 150%'

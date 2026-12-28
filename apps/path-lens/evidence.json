@@ -43,6 +43,14 @@
       "date": "2026-12-29",
       "source": "PRODUCT.md#path-review-open-at-the-default-window-size-2026-12-29",
       "public": false
+    },
+    {
+      "id": "path-review-open-form-scroll",
+      "result": "With the PATH review open the page scrolls. With the page at the top the Diagnosis box shows 185.0 DIP at 100% and 184.7 DIP at 150% (0 before the change). With the page scrolled to the bottom, the review's controls and the status line are inside the window at 100% and 150%, as the review opens and after Refresh. Closed, the Diagnosis box still shows 215 DIP at 100% and 216.7 DIP at 150%.",
+      "caveat": "GitHub's Windows runner only, with a build that has no telemetry values. Not measured: 200% scale, high contrast and the dark theme with the review open, Narrator, ARM64, the installed package, a screen shorter than the default window.",
+      "date": "2026-12-29",
+      "source": "PRODUCT.md#layout-change-the-form-scrolls-2026-12-29",
+      "public": false
     }
   ]
 }
