@@ -60,13 +60,18 @@ function Find-ByName($App, [string]$Pattern) {
 }
 
 function Get-PathReviewHeader($App) {
-  # The header is found by name. Once the review is open, the Expander's own element matches too, and its box includes the
-  # review's content, so the smallest match is the header.
+  # The header is the smallest element named "PATH review..." that can be operated (Invoke, Toggle or ExpandCollapse). Its text
+  # block has the same name but no pattern, and the Expander's own element, once open, includes the review's content.
   $all = $App.Window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
   $header = $null
   foreach ($e in $all) {
     $r = $e.Current.BoundingRectangle
     if ($e.Current.Name -notmatch '^PATH review' -or $r.IsEmpty) { continue }
+    $pattern = $null
+    $operable = $e.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$pattern) -or
+      $e.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$pattern) -or
+      $e.TryGetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$pattern)
+    if (-not $operable) { continue }
     if ($null -eq $header -or $r.Height -lt $header.Current.BoundingRectangle.Height) { $header = $e }
   }
   if ($null -eq $header) { throw 'Element not found by name: ^PATH review' }
@@ -87,8 +92,9 @@ function Expand-PathReview($App) {
     if ($pattern.Current.ToggleState -ne [Windows.Automation.ToggleState]::On) { $pattern.Toggle() }
     return "Toggle: $before, then $($pattern.Current.ToggleState)"
   }
-  $header.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-  'Invoke'
+  $invoke = $null
+  if ($header.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) { $invoke.Invoke(); return 'Invoke' }
+  throw 'The PATH review header supports no ExpandCollapse, Toggle or Invoke pattern.'
 }
 
 function Measure-ExpandedReview($App, [string]$Label, $Window) {
@@ -149,6 +155,7 @@ try {
   $summary['diagnosisVisibleDip'] = ConvertTo-Dip $diagnosisHeight
   if ($diagnosisHeight -lt (100 * $f)) { $problems.Add("the Diagnosis box shows $(ConvertTo-Dip $diagnosisHeight) DIP of its height inside the window (at least 100)") }
   if ($ExpandReview) {
+    $summary['pathReviewHeader'] = (Get-PathReviewHeader $app).Current.ControlType.ProgrammaticName
     $summary['pathReviewOpened'] = Expand-PathReview $app
     [void](Find-FoundryElement $app 'UserPath')   # the review's controls are in the tree once it is open
     Start-Sleep -Milliseconds 800                  # the expand animation and the layout pass
