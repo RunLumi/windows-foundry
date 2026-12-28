@@ -1,12 +1,15 @@
 <#
-Command Doctor at 100% and 150% scale, for the UI capture workflow (ROADMAP, Platform: fields are cut off at the default window
-size, seen at 150%). The workflow runs one drive per dispatch, so this script runs the gates in order, each in its own folder
-under -Out, and fails if any gate fails:
-  default-window-100  the default window size at 100% (default-window.ps1)
-  default-window-150  the default window size at 150% (default-window.ps1 -ScalePercent 150)
-  keyboard-only-150   the keyboard-only core task, maximized, at 150% (keyboard-only.ps1 -ScalePercent 150)
-The 100% and 150% gates each run on a 1920 x 1080 display: the mode is changed for the block and restored afterwards,
-even when a gate fails. Every gate runs even when an earlier one fails. Exit code 0 means every gate passed.
+Command Doctor at its default window size, at 100% and 150% scale, for the UI capture workflow (ROADMAP, Platform: fields are
+cut off at the default window size, seen at 150%). The workflow runs one drive per dispatch, so this script runs the gates in
+order, each in its own folder under -Out, and fails if any gate fails:
+  default-window-1024x768-100  the default window size at 100% on the runner's own 1024 x 768 display, where the old
+                               window measured 754 x 512 DIPs (default-window.ps1)
+  default-window-100           the default window size at 100% on a 1920 x 1080 display (default-window.ps1)
+  default-window-150           the default window size at 150% on a 1920 x 1080 display (default-window.ps1 -ScalePercent 150)
+  keyboard-only-150            the keyboard-only core task, maximized, at 150% on a 1920 x 1080 display
+                               (keyboard-only.ps1 -ScalePercent 150)
+The mode is changed for each block and restored afterwards, even when a gate fails. Every gate runs even when an earlier one
+fails. Exit code 0 means every gate passed.
 
 Usage: pwsh -File dpi-scale-gates.ps1 -Exe <PathLens.App.exe> [-Out <folder>]
 #>
@@ -28,6 +31,9 @@ function Invoke-Gate([string]$Name, [string]$Script, [string[]]$Arguments) {
   if ($LASTEXITCODE -ne 0) { $failed.Add($Name) }
 }
 
+Invoke-FoundryAtDisplayScale -Width 1024 -Height 768 -Percent 100 -ScriptBlock {
+  Invoke-Gate 'default-window-1024x768-100' 'default-window.ps1' @('-ScalePercent', '100')
+}
 Invoke-FoundryAtDisplayScale -Width 1920 -Height 1080 -Percent 100 -ScriptBlock {
   Invoke-Gate 'default-window-100' 'default-window.ps1' @('-ScalePercent', '100')
 }
@@ -35,5 +41,5 @@ Invoke-FoundryAtDisplayScale -Width 1920 -Height 1080 -Percent 150 -ScriptBlock 
   Invoke-Gate 'default-window-150' 'default-window.ps1' @('-ScalePercent', '150')
   Invoke-Gate 'keyboard-only-150' 'keyboard-only.ps1' @('-ScalePercent', '150')
 }
-if ($failed.Count) { throw "Command Doctor scale gates failed: $($failed -join ', ')" }
-Write-Host 'PASS: scale gates at 100% and 150% on a 1920 x 1080 display (default-window-100, default-window-150, keyboard-only-150)'
+if ($failed.Count) { throw "Command Doctor default-window and scale gates failed: $($failed -join ', ')" }
+Write-Host 'PASS: default-window gates at 100% on 1024 x 768 and 1920 x 1080, and at 150% on 1920 x 1080, with the keyboard drive at 150%'
