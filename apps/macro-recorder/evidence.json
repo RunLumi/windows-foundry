@@ -3,5 +3,22 @@
   "site": {
     "listed": true
   },
-  "results": []
+  "results": [
+    {
+      "id": "keystroke-apis-absent-test-build",
+      "result": "In the published test build (no telemetry values) and in the app's source, none of 14 keyboard-capture or input-injection function names is present; the positive control (GetCursorPos) is found in both (run 52202806343, 2026-12-28).",
+      "caveat": "A static name search of the app's own exe and source. The Windows App SDK runtime DLLs beside the exe are not searched. Test build only.",
+      "date": "2026-12-28",
+      "source": "PRODUCT.md#claim-check-never-records-your-keystrokes-2026-12-28",
+      "public": false
+    },
+    {
+      "id": "keystrokes-typed-elsewhere-not-kept-test-build",
+      "result": "In the published test build, a marker typed with real key presses into another window while the app was open and a button was recorded reached no text in the app's window and no file under the user's data folders, with the app open or after it closed (run 52202806343, 2026-12-28; 3,660 files and 1,204 MB searched each time).",
+      "caveat": "Test build only, one run on GitHub's runner. Text typed into the app's own step box is kept by design and is not covered. The search reads files only, not memory, the registry or other programs' stores.",
+      "date": "2026-12-28",
+      "source": "PRODUCT.md#claim-check-never-records-your-keystrokes-2026-12-28",
+      "public": false
+    }
+  ]
 }
