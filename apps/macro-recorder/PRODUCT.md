@@ -66,5 +66,31 @@ The Store listing (live since 2026-12-24) says "Never records your keystrokes" (
 
 **Wording (owner decision).** "Never records your keystrokes" holds for keystrokes typed into other windows, as far as this check goes. The app does keep text typed into its own step box while it is open, so the owner may prefer "Does not record keys you press in other apps". A listing change may need a new certification. The listing is unchanged in this run.
 
-**Not verified:** the release build and the installed package. The listing's other claims for this app, "Steps are kept only while the app is open" and "Your steps and window titles are never uploaded", are the next candidates for the same kind of check.
+**Not verified:** the release build and the installed package. The listing's other claims for this app, "Steps are kept only while the app is open" and "Your steps and window titles are never uploaded", were checked in the next section (2026-12-28).
+
+## Claim check: steps kept only while open, and never uploaded (2026-12-28)
+The Store listing (live since 2026-12-24) says "Steps are kept only while the app is open." and "Your steps and window titles are never uploaded." (`store/listing.json`, description). The 2026-12-28 08:16 work-log entry left both for this check, under the owner's item of 2026-12-26 (16:12 entry). It covers the published test build, built without telemetry values.
+
+`tests/ui/steps-claims.ps1` (with `typing-target.ps1`) runs on `ui-capture.yml` with `-f drive=apps/macro-recorder/tests/ui/steps-claims.ps1`. It has three parts:
+- **Static.** The app's source (7 files) names none of 12 network APIs (`HttpClient`, `TcpClient`, `Socket`, `System.Net` and others) and none of 13 file or storage APIs (`File.`, `Directory.`, `System.IO`, `ApplicationData`, `JsonSerializer` and others). A positive control, `GetWindowText`, which the app uses, is found in 2 files.
+- **Run.** A synthetic target window, titled with a window-title marker, is brought to the front and captured with Capture. A manual step with a step marker is added; its row shows the title. Record puts the pointer on the target's Approve button, so the recorded click shows the title too. The app is closed, searched, started again and searched again.
+- **Checks.** After the restart the step, the target and the click are gone (their defaults show). No file in the scanned folders holds either marker while the app is open, after close or after the restart. The app owns no TCP or UDP socket across both sessions, and a loopback control seen by the same watcher is counted. The app writes no file in its own folders.
+
+**Verified** on GitHub's Windows runner (`ui-capture.yml`, head 7ef1ad9, Windows build 10.0.26100, x64, run [52230672344](https://github.com/RunLumi/windows-foundry/actions/runs/52230672344)): passed, 20 of 20 checks, exit 0.
+- Static: 0 hits in the 7 source files; the positive control was found.
+- Run: the target window appeared in 3.4 s. Each marker is in 2 list elements. After the restart 0 of 28 text elements hold a marker, the list has 0 rows, and the target and the click show their defaults.
+- Disk: each of the three searches covered 3,655 files (1,204.4 MB) with 0 hits. 35 locked files and 19 files over 16 MB were listed and not read. The control files were found.
+- Sockets: control 2 of 2; the app owned 0 across both sessions.
+- Outside the app's folders: one file was created in Windows' Recent folder (a jump-list file). It is not attributed to the app; the searches covered it and it holds no marker.
+
+**Reading.** On the test build both sentences are supported, within the limits below: steps and recorded clicks are not written to disk while the app runs, and they do not survive a normal close.
+
+**Limits** (state with any result):
+- Test build only. A release build sends anonymous usage events and keeps an install ID and a usage queue under `%LOCALAPPDATA%\WindowsFoundry`. This drive does not inspect that payload or a release build's traffic. The client's filter on queued events keeps only events whose name, install ID, property keys and values pass the policy checks (`libs/Foundry.Telemetry/TelemetryClient.cs`, lines 482-485); that is code reading, not a captured payload.
+- "Kept only while open" is tested for a normal close and a later start, not for a crash, a power loss or a forced kill.
+- The socket watcher attributes sockets only from when the drive starts watching each process; a socket opened before that, or one shorter than a poll interval, can be missed.
+- The file search reads files only, not memory, the registry, the page file or other programs' stores, and matches UTF-8 and UTF-16LE text.
+- One run. Not run on ARM64, on the installed package or on the owner's PC.
+
+**Wording (owner decision).** The listing text is unchanged. The owner may keep "never uploaded" as written, which this run supports on the test build, or first ask for a release-build payload check. That check would need a test build pointed at a local listener, following `docs/agents/telemetry.md`; it is not part of this run.
 

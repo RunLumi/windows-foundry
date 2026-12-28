@@ -19,6 +19,22 @@
       "date": "2026-12-28",
       "source": "PRODUCT.md#claim-check-never-records-your-keystrokes-2026-12-28",
       "public": false
+    },
+    {
+      "id": "steps-kept-only-while-open-test-build",
+      "result": "In the published test build (no telemetry values), a manual step and a recorded click, each with a fresh marker, were gone after a normal close and a later start: 0 of 28 text elements held a marker and the list had no rows. No file in the scanned folders held either marker while open, after close or after the restart (run 52230672344, head 7ef1ad9, 2026-12-28).",
+      "caveat": "Test build; normal close and restart only (not a crash, power loss or forced kill). The search reads files only, not memory, the registry or other programs' stores; 35 locked files and 19 files over 16 MB were listed and not read.",
+      "date": "2026-12-28",
+      "source": "PRODUCT.md#claim-check-steps-kept-only-while-open-and-never-uploaded-2026-12-28",
+      "public": false
+    },
+    {
+      "id": "steps-window-titles-no-socket-test-build",
+      "result": "In the published test build, the app owned no TCP or UDP socket across two sessions in which a manual step, a captured window title and a recorded click were used; a loopback control was seen by the same watcher (2 of 2). The app's source names none of 12 network APIs and none of 13 file or storage APIs (run 52230672344, head 7ef1ad9, 2026-12-28).",
+      "caveat": "Test build, which sends nothing by design. The release build's anonymous usage events are not captured here; the release client's filter is read from code, not observed. The socket watcher attributes sockets only from when each process is watched.",
+      "date": "2026-12-28",
+      "source": "PRODUCT.md#claim-check-steps-kept-only-while-open-and-never-uploaded-2026-12-28",
+      "public": false
     }
   ]
 }
