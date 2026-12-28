@@ -163,3 +163,29 @@ Not verified: Narrator reading order; 150% and 200% scale, high contrast and the
 Findings for owner review, not changed in this run:
 - The launch capture opens at 754 x 512 DIPs at 96 dpi. With the PATH review collapsed, every control is inside the window, but the Diagnosis box shows about 30 px. With the review expanded, this drive does not measure whether its fields are inside the window. The default size at 150% (ROADMAP, Platform) stays open.
 - This drive does not check whether a focused control is on screen (UI Automation `IsOffscreen`).
+
+## Default window size and DPI (2026-12-28)
+ROADMAP (Platform) lists Command Doctor among the apps whose fields are cut off at the default window size, seen at 150%. Windows gives a new window the same physical size at every scale, so at 150% the same window has fewer DIPs for its content. On the runner's 1024 x 768 display at 100%, the launch window measured 754 x 512 DIPs at 96 dpi and its Diagnosis box showed about 30 px (the 2026-12-28 16:16 finding, estimated by eye; the gate below measures 56 DIPs for the same window).
+
+`tests/ui/default-window.ps1` measures the default window with UI Automation geometry and the window's DWM frame, without resizing it or pressing keys. `tests/ui/dpi-scale-gates.ps1` runs it on the runner's 1024 x 768 display at 100%, then on a 1920 x 1080 display at 100% and at 150%, and runs the keyboard-only drive at 150%. A pass needs:
+- Settings, the command box, Shell, Working folder, Diagnose, Copy report, the PATH review header and the status line fully inside the window (2 px tolerance);
+- at least 100 DIPs of the Diagnosis box visible inside the window;
+- the app reports 96 x scale / 100 dpi on its launch capture.
+
+**The fix** (`MainWindow.xaml.cs`, `SizeToDefault`): the window opens at 960 x 660 DIPs, scaled to its DPI, clamped to the work area and centered. The approach is the one Document Change Evidence uses (2026-12-27). No XAML or string changed.
+
+**Before the fix** (control runs [52304349759](https://github.com/RunLumi/windows-foundry/actions/runs/52304349759), head 47e348f, and [52303853677](https://github.com/RunLumi/windows-foundry/actions/runs/52303853677), head 2800a6c; app code as on origin/main 41ba06d; the control branch was deleted after its runs):
+- 1024 x 768 at 100%: window 754 x 512 DIPs at 96 dpi; Diagnosis 56 DIPs visible; failed.
+- 1920 x 1080 at 100%: window 1426 x 746 DIPs; Diagnosis 308 DIPs visible; passed.
+- 1920 x 1080 at 150%: window 948 x 484 DIPs at 144 dpi; Diagnosis 46.7 DIPs visible; failed.
+- Keyboard-only core task at 150%: passed.
+
+**After the fix** (run [52304337794](https://github.com/RunLumi/windows-foundry/actions/runs/52304337794), head e226e1f, `dpi-scale-gates.ps1` on the published x64 exe; exit 0 in 22.9 s):
+- 1024 x 768 at 100%: window 946 x 653 DIPs (the visible frame; the window is requested at 960 x 660), 96 dpi; Diagnosis 215.0 DIPs visible; passed.
+- 1920 x 1080 at 100%: window 946 x 653 DIPs; Diagnosis 215.0 DIPs visible; passed.
+- 1920 x 1080 at 150%: window 948 x 654 DIPs at 144 dpi; Diagnosis 216.7 DIPs visible; every checked control inside the window; passed.
+- Keyboard-only core task at 150%, same run: passed with 0 problems; launch focus on Command; no control without an accessible name; the app closed itself.
+
+An earlier run of this change, before the 1024 x 768 gate was added (run [52303253174](https://github.com/RunLumi/windows-foundry/actions/runs/52303253174), head ee24cb3), passed the two 1920 x 1080 gates.
+
+**Not verified:** the PATH review expanded at the default size (its two boxes are up to 160 DIPs tall each, so the Diagnosis box would get less room; not measured); 200% scale (the runner's largest mode, 1920 x 1080, allows 175%); a screen smaller than 1024 x 768; Narrator; high contrast and the dark theme at the default size; ARM64; the installed MSIX package; a standard user; the release build with its telemetry values (this build has none, so its usage switch is disabled). The live Store version (1.0.0) does not include this change; a new package needs the owner's authorization.

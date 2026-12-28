@@ -19,6 +19,22 @@
       "date": "2026-12-28",
       "source": "PRODUCT.md#keyboard-only-core-task-2026-12-28",
       "public": false
+    },
+    {
+      "id": "default-window-size-scale-gates",
+      "result": "Default window opens at 960 x 660 DIPs. Before the fix Diagnosis showed 56 DIPs at 100% on 1024 x 768 and 46.7 DIPs at 150%; after it, at least 215 DIPs at both scales, with the controls inside the window (runs 52304349759 before, 52304337794 after).",
+      "caveat": "GitHub's Windows runner only, with a build that has no telemetry values. 200% cannot be set on the runner. Not measured: the PATH review open at the default size, Narrator, high contrast and the dark theme at this size, ARM64, the installed package.",
+      "date": "2026-12-28",
+      "source": "PRODUCT.md#default-window-size-and-dpi-2026-12-28",
+      "public": false
+    },
+    {
+      "id": "keyboard-only-150-percent",
+      "result": "Keyboard-only core task passes at 150% scale on a 1920 x 1080 display, maximized: launch focus on Command, every control named, the app closes itself (run 52304337794).",
+      "caveat": "GitHub's Windows runner only. Narrator and 200% scale not measured.",
+      "date": "2026-12-28",
+      "source": "PRODUCT.md#default-window-size-and-dpi-2026-12-28",
+      "public": false
     }
   ]
 }
