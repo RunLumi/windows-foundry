@@ -35,6 +35,14 @@
       "date": "2026-12-28",
       "source": "PRODUCT.md#default-window-size-and-dpi-2026-12-28",
       "public": false
+    },
+    {
+      "id": "path-review-open-default-size",
+      "result": "With the PATH review open at the default window size (960 x 660 DIPs), the Diagnosis box has no visible height at 100% on 1024 x 768 and 1920 x 1080, and at 150% on 1920 x 1080. After Refresh the status line is also cut off. Closed, the Diagnosis box shows 215 DIPs (216.7 at 150%). Every other checked control stays inside the window.",
+      "caveat": "GitHub's Windows runner only, with a build that has no telemetry values. The drive opens the review with the Expander's own pattern and presses Refresh only. Not measured: 200% scale, high contrast and the dark theme with the review open, Narrator, ARM64, the installed package. The live 1.0.0 package predates the default-size change.",
+      "date": "2026-12-29",
+      "source": "PRODUCT.md#path-review-open-at-the-default-window-size-2026-12-29",
+      "public": false
     }
   ]
 }
