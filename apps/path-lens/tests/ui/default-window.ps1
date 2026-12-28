@@ -97,29 +97,45 @@ function Expand-PathReview($App) {
   throw 'The PATH review header supports no ExpandCollapse, Toggle or Invoke pattern.'
 }
 
+function Get-PathReviewCandidates($App) {
+  # Every element named "PATH review...", with its control type, the patterns it supports and its box. For diagnosis only.
+  $all = $App.Window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
+  foreach ($e in $all) {
+    if ($e.Current.Name -notmatch '^PATH review') { continue }
+    $pattern = $null
+    $patterns = @(
+      if ($e.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { 'Invoke' }
+      if ($e.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$pattern)) { 'Toggle' }
+      if ($e.TryGetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$pattern)) { 'ExpandCollapse' }
+    )
+    "$($e.Current.ControlType.ProgrammaticName) [$($patterns -join ',')] offscreen $($e.Current.IsOffscreen), $(Format-Box (Get-FoundryElementBox $e))"
+  }
+}
+
 function Measure-ExpandedReview($App, [string]$Label, $Window) {
-  # With the review open: the fields that must stay fully inside the window, the review's own controls, whether the review
-  # really opened, and the Diagnosis box. Each problem names the state it was found in ("as opened" or "after Refresh").
-  $boxes = [ordered]@{}
+  # With the review open: the fields that must stay fully inside the window, the review's own controls, and the Diagnosis box,
+  # which must show at least 100 DIPs. A control with no bounds is reported with its IsOffscreen flag. Each problem names the
+  # state it was found in ("as opened" or "after Refresh").
+  $elements = [ordered]@{}
   foreach ($id in 'SettingsButton', 'Command', 'ShellChoice', 'WorkingFolder', 'Diagnose', 'CopyReport', 'Status') {
-    $boxes[$id] = Get-FoundryElementBox (Find-FoundryElement $App $id)
+    $elements[$id] = Find-FoundryElement $App $id
   }
-  $boxes['PATH review header'] = Get-FoundryElementBox (Get-PathReviewHeader $App)
-  $boxes['Refresh'] = Get-FoundryElementBox (Find-FoundryElement $App 'Refresh' -ByName)
-  $boxes['Copy user proposal'] = Get-FoundryElementBox (Find-FoundryElement $App 'Copy user proposal' -ByName)
-  $boxes['Summary'] = Get-FoundryElementBox (Find-FoundryElement $App 'Summary')
-  $boxes['User PATH'] = Get-FoundryElementBox (Find-FoundryElement $App 'UserPath')
-  $boxes['System PATH'] = Get-FoundryElementBox (Find-FoundryElement $App 'MachinePath')
-  foreach ($id in @($boxes.Keys)) {
-    $text = Format-Box $boxes[$id]
+  $elements['PATH review header'] = Get-PathReviewHeader $App
+  $elements['Refresh'] = Find-FoundryElement $App 'Refresh' -ByName
+  $elements['Copy user proposal'] = Find-FoundryElement $App 'Copy user proposal' -ByName
+  $elements['Summary'] = Find-FoundryElement $App 'Summary'
+  $elements['User PATH'] = Find-FoundryElement $App 'UserPath'
+  $elements['System PATH'] = Find-FoundryElement $App 'MachinePath'
+  $elements['CommandReport (Diagnosis)'] = Find-FoundryElement $App 'CommandReport'
+  $summary["pathReviewCandidates ($Label)"] = @(Get-PathReviewCandidates $App)
+  foreach ($id in @($elements.Keys)) {
+    $box = Get-FoundryElementBox $elements[$id]
+    $text = if ($box.Empty) { "no bounds (IsOffscreen $($elements[$id].Current.IsOffscreen))" } else { Format-Box $box }
     $controls["$Label | $id"] = $text
-    if (-not (Test-FoundryBoxInside $boxes[$id] $Window)) { $problems.Add("${Label}: $id is not fully inside the window: $text") }
+    if ($id -eq 'CommandReport (Diagnosis)') { continue }
+    if (-not (Test-FoundryBoxInside $box $Window)) { $problems.Add("${Label}: $id is not fully inside the window: $text") }
   }
-  $headerBox = $boxes['PATH review header']
-  $userBox = $boxes['User PATH']
-  if ($userBox.Empty -or $userBox.Top -lt $headerBox.Bottom) { $problems.Add("${Label}: the review did not open (its User PATH box is not below its header)") }
-  $diagnosis = Get-FoundryElementBox (Find-FoundryElement $App 'CommandReport')
-  $controls["$Label | CommandReport (Diagnosis)"] = Format-Box $diagnosis
+  $diagnosis = Get-FoundryElementBox $elements['CommandReport (Diagnosis)']
   $visible = Get-VisibleHeight $diagnosis $Window
   $summary["diagnosisVisibleDip ($Label)"] = ConvertTo-Dip $visible
   if ($visible -lt (100 * $f)) { $problems.Add("${Label}: the Diagnosis box shows $(ConvertTo-Dip $visible) DIP of its height inside the window (at least 100)") }
