@@ -5,6 +5,7 @@ Drives the published exe with real key presses only (SendInput: Tab, Shift+Tab, 
 UI Automation reads which element has keyboard focus, the diagnosis, the status line and the PATH summary, and lists
 controls without an accessible name. No pattern is invoked to change the app. The window is closed with the app's own
 close, not a key press. Steps:
+  0. At launch focus must be on Command, the first field: keyboard users start there, not on the unnamed window root.
   1. Tab forward through the window and then Shift+Tab back. The order must be a closed loop: Settings, Command, Shell,
      Working folder, Diagnose, Observed, Diagnosis, the PATH review header, and back to Settings. Each stop must be inside
      the app and named.
@@ -123,6 +124,7 @@ try {
   Write-Trace 'window ready'
   $launch = Get-FoundryFocus $app
   $summary['launchFocus'] = if ($launch.InApp -and $launch.AutomationId) { "$($launch.Name) ($($launch.AutomationId))" } else { 'none' }
+  if (-not ($launch.InApp -and $launch.AutomationId -eq 'Command')) { $problems.Add("at launch focus is on '$($launch.Name)' ($($launch.AutomationId)), not the command box (the first field)") }
 
   # 1. Tab order: forward through the window, then back.
   Write-Trace 'tab order'

@@ -14,12 +14,23 @@ public sealed partial class MainWindow : Window
     private string? commandProposal;
     private string? lastReport;
     private Task<IReadOnlySet<string>?>? builtins;
+    private bool diagnosing;
+    private bool startedInFirstField;
 
     public MainWindow()
     {
         InitializeComponent();
         Foundry.UsageStatistics.Bind(ShareUsageToggle);
         WorkingFolder.Text = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        // Keyboard users start in the command box, the first field, not on the unnamed window root.
+        Command.Loaded += (_, _) => FocusFirstField();
+        Activated += (_, _) => FocusFirstField();
+    }
+
+    private void FocusFirstField()
+    {
+        if (startedInFirstField) return;
+        startedInFirstField = Command.Focus(FocusState.Programmatic);
     }
 
     private static string ReadValue(RegistryKey hive, string keyName, string name)
@@ -66,12 +77,16 @@ public sealed partial class MainWindow : Window
 
     private void CommandKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key == Windows.System.VirtualKey.Enter && Diagnose.IsEnabled) { e.Handled = true; DiagnoseClicked(sender, e); }
+        if (e.Key == Windows.System.VirtualKey.Enter && !diagnosing) { e.Handled = true; DiagnoseClicked(sender, e); }
     }
 
     private async void DiagnoseClicked(object sender, RoutedEventArgs e)
     {
-        Diagnose.IsEnabled = false;
+        // The button is not disabled while a run is in progress. WinUI moves focus to the next control when a focused button
+        // is disabled, which sent keyboard users from Diagnose to the paste box (CI run 52264711501). A flag ignores a
+        // second request instead.
+        if (diagnosing) return;
+        diagnosing = true;
         CopyReport.IsEnabled = CopyProposal.IsEnabled = false;
         lastReport = commandProposal = null;
         CommandReport.Text = "";
@@ -111,7 +126,7 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or System.Security.SecurityException)
         { Status.Text = ex.Message; }
-        finally { Diagnose.IsEnabled = true; }
+        finally { diagnosing = false; }
     }
 
     private void RefreshClicked(object sender, RoutedEventArgs e)
