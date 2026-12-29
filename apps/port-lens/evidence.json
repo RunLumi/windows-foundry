@@ -35,6 +35,14 @@
       "date": "2026-12-30",
       "source": "PRODUCT.md#dark-theme-and-high-contrast-for-the-core-task-2026-12-30",
       "public": false
+    },
+    {
+      "id": "installed-package-dark-and-high-contrast",
+      "result": "The core task passes the keyboard-only drive in the dark theme and in Windows' four high contrast schemes, at 100% on 1920 x 1080 and 1024 x 768, in the installed x64 test MSIX: ten gates in each of three msix-package runs on three heads, and the package's install, launch, update and uninstall pass in those runs. The published exe passes the same ten gates in three ui-capture runs.",
+      "caveat": "Test package signed by the test certificate on GitHub's Windows Server 2025 runner, not the Store package. The ARM64 installed drive fails in every gate: a WWAHost window holds the foreground (cause not established). Not measured: Narrator, 200% scale, the colour behind each label, the light theme with the installed package. The live 1.0.0 package predates this test.",
+      "date": "2026-12-30",
+      "source": "PRODUCT.md#installed-package-dark-theme-and-high-contrast-2026-12-30",
+      "public": false
     }
   ]
 }
