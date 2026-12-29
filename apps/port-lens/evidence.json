@@ -19,6 +19,14 @@
       "date": "2026-12-29",
       "source": "PRODUCT.md#keyboard-only-core-task-2026-12-29",
       "public": false
+    },
+    {
+      "id": "keyboard-only-100-and-150-scale",
+      "result": "The keyboard-only core task passes on a 1920 x 1080 display at 100% and at 150% scale (144 dpi on the launch capture): focus starts on Refresh, every focus stop and the endpoint list are named, and the report names the request. 200% is not measured.",
+      "caveat": "GitHub's Windows runner only; keyboard only; the published build of this PR, whose app code equals main. Not measured: Narrator, the dark and high contrast themes with this drive, ARM64, the installed package. The live package predates the fixes.",
+      "date": "2026-12-29",
+      "source": "PRODUCT.md#keyboard-only-core-task-at-100-and-150-scale-2026-12-29",
+      "public": false
     }
   ]
 }
