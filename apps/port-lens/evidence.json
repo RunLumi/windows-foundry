@@ -27,6 +27,14 @@
       "date": "2026-12-29",
       "source": "PRODUCT.md#keyboard-only-core-task-at-100-and-150-scale-2026-12-29",
       "public": false
+    },
+    {
+      "id": "keyboard-only-dark-and-high-contrast",
+      "result": "The core task passes the keyboard-only drive in the dark app theme and in Windows' four high contrast schemes, at 100% on 1920 x 1080 and 1024 x 768 (ten gates, two runs on the final head). In every high contrast gate the saved images use only system colours (at most 0.002% of pixels off-palette, no filled area off-palette); in the dark gates the median luminance is 0.0.",
+      "caveat": "GitHub's Windows runner only; keyboard only, at 100% scale. One earlier run failed a dark gate at 1024 x 768 (a light window); its cause is not established. Not measured: Narrator, 200% scale, ARM64, the installed package, the colour behind each label. The live package predates this test.",
+      "date": "2026-12-30",
+      "source": "PRODUCT.md#dark-theme-and-high-contrast-for-the-core-task-2026-12-30",
+      "public": false
     }
   ]
 }
