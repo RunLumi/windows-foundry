@@ -33,8 +33,8 @@
             <Button x:Name="Diagnose" Grid.Column="3" VerticalAlignment="Bottom" IsEnabled="False" Click="DiagnoseClicked" Style="{StaticResource AccentButtonStyle}">Diagnose</Button>
             <Button x:Name="CopyReport" Grid.Column="4" VerticalAlignment="Bottom" IsEnabled="False" Click="CopyReportClicked" AutomationProperties.Name="Copy report" ToolTipService.ToolTip="Copy the case report"><StackPanel Orientation="Horizontal" Spacing="8"><SymbolIcon Symbol="Copy" /><TextBlock Text="Copy report" /></StackPanel></Button>
         </Grid>
-        <ListView x:Name="Rows" Grid.Row="3" SelectionMode="None" />
-        <TextBox x:Name="Report" Grid.Row="4" Header="Diagnostic evidence" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" />
+        <ListView x:Name="Rows" Grid.Row="3" SelectionMode="None" AutomationProperties.Name="Endpoints" />
+        <TextBox x:Name="Report" Grid.Row="4" Header="Diagnostic evidence" AutomationProperties.Name="Diagnostic evidence" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" />
         <TextBlock x:Name="Status" Grid.Row="5" Text="Refresh to view local endpoints." TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
     </Grid>
 </Window>
