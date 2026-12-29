@@ -28,9 +28,9 @@ New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Exe = (Resolve-Path $Exe).Path
 $failed = [Collections.Generic.List[string]]::new()
 
-# 1. The helper on a synthetic image: a black window, a gray box (10..110 x 10..60) with white text (30..90 x 30..40) and
-#    white text on the black window (30..90 x 80..90). Expected: gray #808080 with white text at 3.95:1, on a box; black with
-#    white text at 21:1, not on a box.
+# 1. The helper on a synthetic image: a black window, a gray box (10..110 x 10..60), and two text lines (30..89 x 30..39 on the
+#    box, 30..89 x 80..89 on the window), each with a 40 x 4 white stroke inside it. Expected: the line on the box has gray
+#    #808080 behind white text at 3.95:1 (on a box); the line on the window has black behind white text at 21:1 (not on a box).
 Add-Type -AssemblyName System.Drawing
 $png = Join-Path $Out 'self-test.png'
 $bmp = [Drawing.Bitmap]::new(200, 100, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
@@ -40,8 +40,8 @@ try {
   $gray = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(128, 128, 128))
   $white = [Drawing.SolidBrush]::new([Drawing.Color]::White)
   $g.FillRectangle($gray, 10, 10, 100, 50)
-  $g.FillRectangle($white, 30, 30, 60, 10)
-  $g.FillRectangle($white, 30, 80, 60, 10)
+  $g.FillRectangle($white, 40, 33, 40, 4)
+  $g.FillRectangle($white, 40, 83, 40, 4)
   $bmp.Save($png, [Drawing.Imaging.ImageFormat]::Png)
 } finally { $g.Dispose(); $bmp.Dispose() }
 $rows = @(Get-FoundryTextBackground -Path $png -Width 200 -Height 100 -WindowColour 0 -Texts @(
@@ -49,13 +49,13 @@ $rows = @(Get-FoundryTextBackground -Path $png -Width 200 -Height 100 -WindowCol
   [pscustomobject]@{ Name = 'on window'; Left = 30; Top = 80; Right = 90; Bottom = 90 }
 ))
 $expect = @(
-  @{ Background = '#808080'; Text = '#FFFFFF'; Ratio = 3.95; Box = $true }
-  @{ Background = '#000000'; Text = '#FFFFFF'; Ratio = 21; Box = $false }
+  @{ Background = '#808080'; Text = '#FFFFFF'; Ratio = 3.95; Box = $true; TextPixels = 160 }
+  @{ Background = '#000000'; Text = '#FFFFFF'; Ratio = 21; Box = $false; TextPixels = 160 }
 )
 $selfProblems = [Collections.Generic.List[string]]::new()
 if ($rows.Count -ne $expect.Count) { $selfProblems.Add("expected $($expect.Count) rows, got $($rows.Count)") }
 for ($i = 0; $i -lt [math]::Min($rows.Count, $expect.Count); $i++) {
-  foreach ($key in 'Background', 'Text', 'Ratio', 'Box') {
+  foreach ($key in 'Background', 'Text', 'Ratio', 'Box', 'TextPixels') {
     if ($rows[$i].$key -ne $expect[$i][$key]) { $selfProblems.Add("'$($rows[$i].Name)': $key is $($rows[$i].$key), expected $($expect[$i][$key])") }
   }
 }
@@ -89,10 +89,10 @@ Set-Content -LiteralPath (Join-Path $Out 'text-background.json') -Value ($report
 $md = [Collections.Generic.List[string]]::new()
 $md.Add('# Command Doctor text on its background (report only)')
 $md.Add('')
-$md.Add('1024 x 768 at 100%, the PATH review closed, open at the top, and open scrolled to the bottom. Each text element is compared with the colour of a 4 px ring around it (Background; RingShare is the share of the ring in that colour). Text is the most common colour inside the element that contrasts with Background. Ratio is the WCAG contrast ratio of Text on Background. Box is true when Background is not the window''s own colour.')
+$md.Add('1024 x 768 at 100%, the PATH review closed, open at the top, and open scrolled to the bottom. Each text line (from UI Automation''s text pattern) is measured inside its box: Background is the most common colour there, the colour the text sits on, and Text is the most common colour that contrasts with it. Outside is the colour of a 4 px ring around the line, with its share in RingShare. Ratio is the WCAG contrast ratio of Text on Background. Box is true when Background is not the window''s own colour. Source ''element'' means UI Automation gave no text lines, so the element''s own box was used; such a box can be much wider than its text and its numbers are not reliable.')
 $md.Add('')
-$md.Add('| Scheme | State | Text elements | On a box of their own | Lowest ratio (element) | Below 4.5:1 | Below 3:1 |')
-$md.Add('| --- | --- | ---: | ---: | --- | ---: | ---: |')
+$md.Add('| Scheme | State | Text lines | Element boxes (not tight) | On a box of their own | Lowest ratio (text) | Below 4.5:1 | Below 3:1 |')
+$md.Add('| --- | --- | ---: | ---: | ---: | --- | ---: | ---: |')
 foreach ($scheme in $report.Keys) {
   foreach ($state in $report[$scheme].PSObject.Properties) {
     $rows = @($state.Value)
@@ -102,7 +102,8 @@ foreach ($scheme in $report.Keys) {
     $lowestText = if ($lowest) { "$($lowest.Ratio) ($($lowest.Name -replace '\|', '/'))" } else { 'none' }
     $below45 = @($rated | Where-Object { $_.Ratio -lt 4.5 }).Count
     $below3 = @($rated | Where-Object { $_.Ratio -lt 3 }).Count
-    $md.Add("| $scheme | $($state.Name) | $($rows.Count) | $($boxed.Count) | $lowestText | $below45 | $below3 |")
+    $elementBoxes = @($rows | Where-Object { $_.Source -eq 'element' }).Count
+    $md.Add("| $scheme | $($state.Name) | $($rows.Count) | $elementBoxes | $($boxed.Count) | $lowestText | $below45 | $below3 |")
   }
 }
 $md.Add('')
@@ -114,12 +115,12 @@ foreach ($scheme in $report.Keys) {
   $md.Add('')
   $md.Add("### $scheme")
   $md.Add('')
-  $md.Add('| Text | Background | Text colour | Ratio | RingShare | Text pixels |')
-  $md.Add('| --- | --- | --- | ---: | ---: | ---: |')
+  $md.Add('| Text line | Source | Background (share of line) | Text colour | Ratio | Outside | Outside share | Text pixels |')
+  $md.Add('| --- | --- | --- | --- | ---: | --- | ---: | ---: |')
   foreach ($r in $boxed) {
-    $md.Add("| $($r.Name -replace '\|', '/') | $($r.Background) | $($r.Text) | $($r.Ratio) | $($r.RingShare) | $($r.TextPixels) |")
+    $md.Add("| $($r.Name -replace '\|', '/') | $($r.Source) | $($r.Background) ($($r.BackgroundShare)) | $($r.Text) | $($r.Ratio) | $($r.Outside) | $($r.RingShare) | $($r.TextPixels) |")
   }
-  if ($boxed.Count -eq 0) { $md.Add('| none | | | | | |') }
+  if ($boxed.Count -eq 0) { $md.Add('| none | | | | | | | |') }
 }
 Set-Content -LiteralPath (Join-Path $Out 'text-background.md') -Value $md -Encoding utf8
 $md | ForEach-Object { Write-Host $_ }

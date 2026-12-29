@@ -24,6 +24,7 @@ Shared PowerShell for driving Windows Foundry apps through UI Automation. Use it
 | `Get-FoundryWindowFrame $app` | The visible window's DWM frame in the same form, without the invisible resize border |
 | `Test-FoundryBoxInside $box $container` | True when a box lies fully inside a container, with a 2 px tolerance; an empty box is never inside |
 | `Get-FoundryScrollAncestor $element` | The nearest ancestor that scrolls, for checks that a field is whole inside its panel |
+| `Get-FoundryTextElements $app $window` | The window's text elements (ControlType Text) that have a name, are on screen and lie inside the frame from `Get-FoundryWindowFrame`; boxes are in the window image's pixels, for `Get-FoundryTextBackground` |
 
 Give every control an `AutomationProperties.AutomationId` and an accessible name; drive scripts and the capture both depend on them.
 
@@ -40,6 +41,8 @@ Windows high contrast and colour checks, used by `apps/local-ai-workbench/tests/
 | `Get-FoundrySchemeColors -ThemeFile <file.theme>` | The Window and WindowText values a theme file lists |
 | `Test-FoundryPalette -Path <png> -Width <px> -Palette <colours>` | `OffPalette`: the share of pixels that are neither a palette colour nor a blend of two. `FilledOffPalette`: the share of pixels in filled areas (a 3 x 3 block) of another colour |
 | `Get-FoundryMedianLuminance -Path <png>` / `Read-FoundryPixels -Path <png>` | Median relative luminance (0 to 1) and the BGRA pixels of a PNG |
+| `Get-FoundryTextBackground -Path <png> -Width <px> -Height <px> -Texts <boxes> [-WindowColour <0xRRGGBB>] [-Margin 4]` | For each text box (`Left`, `Top`, `Right`, `Bottom`, `Name`): `Background`, the most common colour of a ring around it (`RingShare` is that colour's share of the ring); `Text`, the most common colour inside the box that contrasts with it (`TextPixels` counts it); `Ratio`, the WCAG contrast ratio; `Box`, true when the surrounding colour is not the window's own colour. Reports only; it decides nothing |
+| `Get-FoundryContrastRatio -Foreground <0xRRGGBB> -Background <0xRRGGBB>` | The WCAG contrast ratio (1 to 21), to two decimals |
 
 `file-organizer`'s `tests/ui/themes.ps1` keeps its own copy of these helpers. Move it onto this module when that drive next changes.
 

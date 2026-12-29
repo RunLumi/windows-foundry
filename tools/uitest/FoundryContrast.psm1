@@ -317,34 +317,41 @@ function Get-FoundryContrastRatio {
 }
 
 function Get-FoundryTextBackground {
-  <# For each text box (Left, Top, Right, Bottom and Name, in the window image's pixels, as Get-FoundryTextElements gives them):
-     Background, the most common colour of a ring Margin pixels wide around the box, and RingShare, the share of the ring in
-     that colour; Text, the most common colour inside the box that differs from Background by more than TextTolerance (RGB
-     distance), and TextPixels, how many pixels have it; Ratio, the WCAG contrast ratio of Text on Background; and Box, true when
-     Background is not WindowColour (the window's own colour), so the text sits on a box of its own. WindowColour -1 leaves Box
-     empty. Report only: nothing here decides pass or fail. Width and Height are the PNG's size in pixels. #>
+  <# For each text line box (Left, Top, Right, Bottom and Name, in the window image's pixels, as Get-FoundryTextElements gives
+     them): Background, the most common colour inside the box, which is the colour the text sits on (the text's own fill, a box
+     behind it, or the window), with BackgroundShare, that colour's share of the box; Text, the most common colour inside the box
+     that differs from Background by more than TextTolerance (RGB distance), with TextPixels, how many pixels have it; Ratio, the
+     WCAG contrast ratio of Text on Background; Box, true when Background is not WindowColour (the window's own colour), so the
+     text sits on a box of its own; and Outside, the most common colour of a ring Margin pixels wide around the box, with
+     RingShare, the ring's share in that colour (the colour next to the text: the box it sits in, or the window). Source is copied
+     from the box when it has one. WindowColour -1 leaves Box empty. The boxes must be tight to the text, which
+     Get-FoundryTextElements gives from UI Automation's text lines: a box much wider than its text takes in the window around the
+     text, and the answer is then the window's, not the text's. Report only: nothing here decides pass or fail. Width and Height
+     are the PNG's size in pixels. #>
   param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][int]$Width, [Parameter(Mandatory)][int]$Height,
     [Parameter(Mandatory)][AllowEmptyCollection()]$Texts, [int]$WindowColour = -1, [int]$Margin = 4, [double]$TextTolerance = 24.0)
   $pixels = Read-FoundryPixels -Path $Path
   foreach ($t in $Texts) {
-    $ring = [FoundryContrast.Native]::RingMode($pixels, $Width, $Height, $t.Left - $Margin, $t.Top - $Margin, $t.Right + $Margin, $t.Bottom + $Margin, $t.Left, $t.Top, $t.Right, $t.Bottom)
-    $background = [int]$ring[0]
-    $ringShare = if ($ring[2] -gt 0) { [math]::Round([double]$ring[1] / [double]$ring[2], 2) } else { $null }
-    if ($background -lt 0) {
-      # No ring (the box fills the image): use the box itself.
-      $inner = [FoundryContrast.Native]::RingMode($pixels, $Width, $Height, $t.Left, $t.Top, $t.Right, $t.Bottom, 0, 0, 0, 0)
-      $background = [int]$inner[0]
-    }
+    $inside = [FoundryContrast.Native]::RingMode($pixels, $Width, $Height, $t.Left, $t.Top, $t.Right, $t.Bottom, 0, 0, 0, 0)
+    $background = [int]$inside[0]
+    $backgroundShare = if ($inside[2] -gt 0) { [math]::Round([double]$inside[1] / [double]$inside[2], 2) } else { $null }
     $text = [FoundryContrast.Native]::ContrastMode($pixels, $Width, $Height, $t.Left, $t.Top, $t.Right, $t.Bottom, $background, $TextTolerance)
     $textColour = [int]$text[0]
+    $outside = [FoundryContrast.Native]::RingMode($pixels, $Width, $Height, $t.Left - $Margin, $t.Top - $Margin, $t.Right + $Margin, $t.Bottom + $Margin, $t.Left, $t.Top, $t.Right, $t.Bottom)
+    $outsideColour = [int]$outside[0]
+    $outsideShare = if ($outside[2] -gt 0) { [math]::Round([double]$outside[1] / [double]$outside[2], 2) } else { $null }
     [pscustomobject]@{
-      Name = $t.Name; Left = $t.Left; Top = $t.Top; Right = $t.Right; Bottom = $t.Bottom
+      Name = $t.Name
+      Source = if ($t.PSObject.Properties['Source']) { $t.Source } else { $null }
+      Left = $t.Left; Top = $t.Top; Right = $t.Right; Bottom = $t.Bottom
       Background = if ($background -ge 0) { '#{0:X6}' -f $background } else { $null }
-      RingShare = $ringShare
+      BackgroundShare = $backgroundShare
       Text = if ($textColour -ge 0) { '#{0:X6}' -f $textColour } else { $null }
       TextPixels = [int]$text[1]
       Ratio = if ($textColour -ge 0 -and $background -ge 0) { Get-FoundryContrastRatio -Foreground $textColour -Background $background } else { $null }
       Box = if ($WindowColour -ge 0 -and $background -ge 0) { $background -ne $WindowColour } else { $null }
+      Outside = if ($outsideColour -ge 0) { '#{0:X6}' -f $outsideColour } else { $null }
+      RingShare = $outsideShare
     }
   }
 }
