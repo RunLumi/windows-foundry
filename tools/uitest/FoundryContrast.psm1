@@ -387,7 +387,43 @@ function Get-FoundryTextBackground {
   }
 }
 
+function Test-FoundryTextBackgroundSelfTest {
+  <# A self-test of Get-FoundryTextBackground on a synthetic PNG written to Path (its folder must exist). The image is 200 x 100:
+     a black window with a gray box (10..110 x 10..60), and two element boxes, 30..90 x 30..40 on the box and 30..90 x 80..90 on
+     the window. Each holds two white 40 x 1 strokes, at rows 33 and 37 and at rows 83 and 87. Expected: gray #808080 behind white
+     text at 3.95:1 on the box, and black behind white text at 21:1 on the window, with 80 text pixels in each. Returns Problems
+     (empty when the helper gives the expected values) and Rows (what it gave). #>
+  param([Parameter(Mandatory)][string]$Path)
+  Add-Type -AssemblyName System.Drawing
+  $bmp = [Drawing.Bitmap]::new(200, 100, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
+  $g = [Drawing.Graphics]::FromImage($bmp)
+  try {
+    $g.Clear([Drawing.Color]::Black)
+    $gray = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(128, 128, 128))
+    $white = [Drawing.SolidBrush]::new([Drawing.Color]::White)
+    $g.FillRectangle($gray, 10, 10, 100, 50)
+    foreach ($y in 33, 37, 83, 87) { $g.FillRectangle($white, 40, $y, 40, 1) }
+    $bmp.Save($Path, [Drawing.Imaging.ImageFormat]::Png)
+  } finally { $g.Dispose(); $bmp.Dispose() }
+  $rows = @(Get-FoundryTextBackground -Path $Path -Width 200 -Height 100 -Texts @(
+      [pscustomobject]@{ Name = 'on box'; Left = 30; Top = 30; Right = 90; Bottom = 40 }
+      [pscustomobject]@{ Name = 'on window'; Left = 30; Top = 80; Right = 90; Bottom = 90 }
+    ))
+  $expect = @(
+    @{ Surround = '#808080'; Background = '#808080'; Text = '#FFFFFF'; Ratio = 3.95; TextPixels = 80 }
+    @{ Surround = '#000000'; Background = '#000000'; Text = '#FFFFFF'; Ratio = 21; TextPixels = 80 }
+  )
+  $problems = [Collections.Generic.List[string]]::new()
+  if ($rows.Count -ne $expect.Count) { $problems.Add("expected $($expect.Count) rows, got $($rows.Count)") }
+  for ($i = 0; $i -lt [math]::Min($rows.Count, $expect.Count); $i++) {
+    foreach ($key in 'Surround', 'Background', 'Text', 'Ratio', 'TextPixels') {
+      if ($rows[$i].$key -ne $expect[$i][$key]) { $problems.Add("'$($rows[$i].Name)': $key is $($rows[$i].$key), expected $($expect[$i][$key])") }
+    }
+  }
+  [pscustomobject]@{ Problems = @($problems); Rows = $rows }
+}
+
 Export-ModuleMember -Function Get-FoundryHighContrast, Set-FoundryHighContrast, Get-FoundryHighContrastRegistry,
   Set-FoundryHighContrastRegistry, Get-FoundrySysColor, Get-FoundryPalette, Get-FoundrySchemeColors,
   Set-FoundryHighContrastScheme, Restore-FoundryHighContrast, Read-FoundryPixels, Get-FoundryMedianLuminance, Test-FoundryPalette,
-  Get-FoundryTextBackground, Get-FoundryContrastRatio
+  Get-FoundryTextBackground, Get-FoundryContrastRatio, Test-FoundryTextBackgroundSelfTest
