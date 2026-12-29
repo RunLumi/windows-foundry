@@ -23,7 +23,11 @@ High contrast and the app theme are per-user settings, not admin. The drive chan
 run outside GitHub Actions unless -AllowSystemChanges is given. It sends no keys and no mouse input. The colour helpers
 are in tools/uitest/FoundryContrast.psm1; the window and element geometry in tools/uitest/FoundryUi.psm1.
 
-Usage: pwsh -File themes.ps1 -Exe <LocalAiWorkbench.App.exe> [-Out <folder>] [-AllowSystemChanges] [-ScalePercent 100]
+With -TextBackground (report only, never a problem) each high contrast mode also records, in its entry of themes.json, the text
+behind each element with text in the window: its box, the colour around it, the colour behind its text and their WCAG contrast
+ratio (Get-FoundryTextBackground), measured on the saved window image after one line is typed. text-background.ps1 writes the report.
+
+Usage: pwsh -File themes.ps1 -Exe <LocalAiWorkbench.App.exe> [-Out <folder>] [-AllowSystemChanges] [-ScalePercent 100] [-TextBackground]
 Exit code 0 means every check passed; the summary is written to <Out>\themes.json.
 #>
 param(
@@ -31,7 +35,8 @@ param(
   [string]$Out = $(if ($env:GITHUB_WORKSPACE) { Join-Path $env:GITHUB_WORKSPACE 'ui-capture\local-ai-workbench\themes' } else { Join-Path ([IO.Path]::GetTempPath()) 'document-change-themes' }),
   [double]$MaxOffPalette = 0.005,
   [switch]$AllowSystemChanges,
-  [ValidateRange(100, 300)][int]$ScalePercent = 100
+  [ValidateRange(100, 300)][int]$ScalePercent = 100,
+  [switch]$TextBackground
 )
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS -and -not $AllowSystemChanges) { throw 'This script switches Windows high contrast and the app theme on and off. Run it on GitHub Actions, or pass -AllowSystemChanges.' }
@@ -168,6 +173,16 @@ try {
           $entry.filledOffPalette = $pal.FilledOffPalette; $entry.topFilledOffPalette = $pal.TopFilledOffPalette
           if ($pal.FilledOffPalette -gt $MaxOffPalette) { $failures.Add("${mode}: $([math]::Round($pal.FilledOffPalette * 100, 2))% of pixels are filled areas in colours that are not high contrast colours (limit $($MaxOffPalette * 100)%): $($pal.TopFilledOffPalette)") }
           if ($pal.OffPalette -gt $MaxOffPalette) { $failures.Add("${mode}: $([math]::Round($pal.OffPalette * 100, 2))% of pixels are not high contrast colours (limit $($MaxOffPalette * 100)%): $($pal.TopOffPalette)") }
+          if ($TextBackground) {
+            # Report only: the text and the colour behind it, from the same saved image. A measurement error is recorded, not a failure.
+            try {
+              $frame = Get-FoundryWindowFrame $app
+              $texts = @(Get-FoundryTextElements -App $app -Window $frame)
+              $entry.textBackground = @(Get-FoundryTextBackground -Path $shot.Path -Width $shot.Width -Height $shot.Height -Texts $texts)
+            } catch {
+              $entry.textBackgroundError = $_.Exception.Message
+            }
+          }
         } else {
           $lum = Get-FoundryMedianLuminance -Path $shot.Path
           $entry.medianLuminance = [math]::Round($lum, 3)
@@ -175,7 +190,7 @@ try {
           if ($spec.Kind -eq 'Dark' -and $lum -gt 0.25) { $failures.Add("Dark: median luminance $([math]::Round($lum, 3)); the window does not follow the dark theme") }
         }
         $results.Add($entry)
-        Write-Host (($entry.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ', ')
+        Write-Host (($entry.GetEnumerator() | Where-Object { $_.Key -ne 'textBackground' } | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ', ')
       } finally { Stop-FoundryApp -App $app }
     } catch {
       $failures.Add("${mode}: drive error: $($_.Exception.Message)")
