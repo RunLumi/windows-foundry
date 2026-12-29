@@ -143,3 +143,29 @@ Demand, read on 2026-12-24 and 2026-12-25: two Stack Overflow questions with 6.4
 Not tested: Docker Desktop, WSL, a home PC, Windows in another language, nodemon, pm2 and similar tools.
 
 The public guide `/windows/guides/find-kill-process-using-port/` uses these results (`site/src/data/guides.ts`). Update both together.
+
+## Keyboard-only core task (2026-12-29)
+Drive: `tests/ui/keyboard-only.ps1` (test only; release checklist accessibility gate: keyboard and accessible names). It presses real keys in the published exe and checks, in order:
+- launch focus is on Refresh, the first action;
+- before a snapshot, Tab runs a closed loop of seven stops (Settings, Filter, Refresh, Problem type, Address, Port, Diagnostic evidence) and Shift+Tab runs it back;
+- Enter on Refresh reads the snapshot, focus stays on Refresh and Diagnose becomes enabled;
+- Problem type is set to TCP connect with Down and Enter, Port is replaced by typing 3901, and Diagnose (Tab, Enter) gives a report whose request reads "TCP connect 127.0.0.1 port 3901" and a verdict, with focus on Diagnose;
+- Copy report, the filter (typing PID; the status line counts the endpoints shown), a second Enter on Refresh, and the Settings flyout (Escape returns focus to Settings);
+- every control and every focus stop the drive passes over has an accessible name, and the endpoint list is named "Endpoints".
+
+Defects found by the first drive run on the pre-fix build, fixed in `MainWindow.xaml.cs` and `MainWindow.xaml`:
+1. No control had focus at launch, so keyboard users started on the unnamed window. Refresh now takes focus at launch and on activation, as Command Doctor does for its first field.
+2. Refresh was disabled while it ran. A disabled button that has focus loses it, so Enter on Refresh moved focus to the next control (the same finding as Command Doctor's Diagnose button, 2026-12-28). Refresh stays enabled, and a guard ignores a second request until the first one finishes.
+3. The endpoint list and the evidence box had no accessible name. They are named "Endpoints" and "Diagnostic evidence".
+
+Runs (GitHub's Windows runner, `ui-capture.yml`, published x64 exe, 96 dpi):
+- Pre-fix build (origin/main 3076cd5) with the same drive; its control branch was deleted after the runs. [52456175104](https://github.com/RunLumi/windows-foundry/actions/runs/52456175104) fails three checks: launch focus is on the window, focus is on Problem type after Enter on Refresh, and again after the second Enter on Refresh. [52456638791](https://github.com/RunLumi/windows-foundry/actions/runs/52456638791), with the endpoint list check added, also fails that the list has no accessible name.
+- Fixed build, final drive: [52456628909](https://github.com/RunLumi/windows-foundry/actions/runs/52456628909) passes with 0 problems. Launch focus is on Refresh, the endpoint list is named "Endpoints", 0 controls lack a name, the report requests "TCP connect 127.0.0.1 port 3901", the status line gives "Verdict: NoListener.", and the filter counts 105 of 105 endpoints on the runner. [52456142019](https://github.com/RunLumi/windows-foundry/actions/runs/52456142019) passed the same checks before the list-name check was added.
+- The first run on the fixed build, [52455469146](https://github.com/RunLumi/windows-foundry/actions/runs/52455469146), failed only on the tab-order expectation: the empty endpoint list is not a Tab stop, so the loop before a snapshot has seven stops, not eight. The drive was corrected; the app was not changed for it.
+
+Findings for owner review (not changed; from the runs and the code):
+- After a snapshot the endpoint list is one Tab stop. Its first row takes focus, and the row's name is its full text (protocol, addresses, state, PID and process), which a screen reader reads in full. Not measured with Narrator.
+- Diagnose and Copy report are disabled while a refresh runs. If the user presses F5 (the Refresh accelerator) while Diagnose has focus, focus leaves Diagnose. The drive never does this.
+- Typing in the filter before the first snapshot replaces the launch status "Refresh to view local endpoints." with "0 of 0 endpoints ..." (from `FilterChanged` and `ApplyFilter` in the code; not run).
+
+Not verified: 150% and 200% scale (this drive runs at the runner's 96 dpi), high contrast and the dark theme, Narrator, ARM64, the installed MSIX package, and the usage switch in the flyout (this build has no telemetry values, so the drive reached the privacy link). The live 1.0.0 package and the prepared 1.0.1 (not submitted) do not contain these changes; a new package needs the owner's authorization.
