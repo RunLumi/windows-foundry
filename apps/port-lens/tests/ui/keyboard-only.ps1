@@ -6,9 +6,9 @@ UI Automation reads which element has keyboard focus, the status line, the repor
 without an accessible name. No pattern is invoked to change the app. The window is closed with the app's own close, not a key
 press. Steps:
   0. At launch focus must be on Refresh, the first action: the endpoint list stays empty until a snapshot is read.
-  1. Tab forward through the window and then Shift+Tab back. The order must be a closed loop: Settings, Filter, Refresh,
-     Problem type, Address, Port, Diagnose, Copy report, Endpoints, Diagnostic evidence, and back to Settings. Diagnose and
-     Copy report are disabled before a snapshot, so the first loop has no stop for them. Each stop must be inside the app and named.
+  1. Tab forward through the window and then Shift+Tab back. Before a snapshot the order must be a closed loop: Settings,
+     Filter, Refresh, Problem type, Address, Port, Diagnostic evidence, and back to Settings. Diagnose and Copy report are
+     disabled before a snapshot, and the endpoint list is a Tab stop only once it has rows. Each stop must be inside the app and named.
   2. Enter on Refresh reads the snapshot. The status line must report it, focus must stay on Refresh (a disabled button that
      has focus loses it, so the app keeps Refresh enabled while it runs), and Diagnose must be enabled.
   3. Tab to Problem type, open it with Enter, choose the second item (TCP connect) with Down and Enter. Focus must stay on it.
@@ -69,10 +69,11 @@ function Test-Wanted($Focus, [string]$Id, [string]$NamePattern) {
 
 # Presses Tab until focus is on the wanted stop (an AutomationId, or a name pattern). Throws when it is not reached.
 function Reach-Stop($App, [string]$Step, [string]$Id = '', [string]$NamePattern = '', [int]$MaxPresses = 12) {
+  # Every stop Tab passes over is logged too, so a control without a name is reported even when it is not the target.
   for ($i = 0; $i -le $MaxPresses; $i++) {
     $f = Get-FoundryFocus $App
     if (Test-Wanted $f $Id $NamePattern) { return $f }
-    if ($i -lt $MaxPresses) { Send-FoundryKey $App Tab }
+    if ($i -lt $MaxPresses) { Send-FoundryKey $App Tab; $null = Add-Stop "$Step, press $($i + 1)" $App }
   }
   $want = if ($Id) { $Id } else { "a name matching '$NamePattern'" }
   throw "${Step}: Tab did not reach $want within $MaxPresses presses; focus is on '$($f.Name)' ($($f.AutomationId))"
@@ -123,7 +124,8 @@ try {
   Maximize-FoundryWindow -App $app
   Assert-FoundryForeground -App $app
   Start-Sleep -Milliseconds 500
-  Save-FoundryWindowImage $app (Join-Path $Out 'launch.png') | Out-Null
+  $launchShot = Save-FoundryWindowImage $app (Join-Path $Out 'launch.png')
+  $summary['dpi'] = $launchShot.Dpi
   Write-Trace 'window ready'
   $launch = Get-FoundryFocus $app
   $summary['launchFocus'] = if ($launch.InApp -and $launch.AutomationId) { "$($launch.Name) ($($launch.AutomationId))" } else { 'none' }
@@ -136,15 +138,16 @@ try {
   $null = Reach-Stop $app 'to Settings' -Id 'SettingsButton' -MaxPresses 10
   $forward = New-Object System.Collections.Generic.List[string]
   $forward.Add((Get-StopKey (Get-FoundryFocus $app)))
-  for ($i = 1; $i -le 8; $i++) { Send-FoundryKey $app Tab; $forward.Add((Get-StopKey (Add-Stop "forward $i" $app))) }
+  # Before a snapshot the endpoint list is empty and is not a Tab stop, so the loop has seven stops.
+  for ($i = 1; $i -le 7; $i++) { Send-FoundryKey $app Tab; $forward.Add((Get-StopKey (Add-Stop "forward $i" $app))) }
   $summary['tabOrderForward'] = $forward -join ' '
-  Test-Order @($forward[0..7]) @('SettingsButton', 'Filter', 'Refresh', 'Mode', 'Target', 'Port', 'Rows', 'Report') 'forward Tab order (before a snapshot)'
-  if ($forward[8] -ne 'SettingsButton') { $problems.Add("the 8th Tab after Settings is '$($forward[8])', expected Settings again (a closed loop)") }
+  Test-Order @($forward[0..6]) @('SettingsButton', 'Filter', 'Refresh', 'Mode', 'Target', 'Port', 'Report') 'forward Tab order (before a snapshot)'
+  if ($forward[7] -ne 'SettingsButton') { $problems.Add("the 7th Tab after Settings is '$($forward[7])', expected Settings again (a closed loop)") }
   $backward = New-Object System.Collections.Generic.List[string]
-  for ($i = 1; $i -le 8; $i++) { Send-FoundryKey $app Tab -Shift; $backward.Add((Get-StopKey (Add-Stop "backward $i" $app))) }
+  for ($i = 1; $i -le 7; $i++) { Send-FoundryKey $app Tab -Shift; $backward.Add((Get-StopKey (Add-Stop "backward $i" $app))) }
   $summary['tabOrderBackward'] = $backward -join ' '
-  Test-Order @($backward[0..6]) @('Report', 'Rows', 'Port', 'Target', 'Mode', 'Refresh', 'Filter') 'backward Tab order (before a snapshot)'
-  if ($backward[7] -ne 'SettingsButton') { $problems.Add("the 8th Shift+Tab is '$($backward[7])', expected Settings (a closed loop)") }
+  Test-Order @($backward[0..5]) @('Report', 'Port', 'Target', 'Mode', 'Refresh', 'Filter') 'backward Tab order (before a snapshot)'
+  if ($backward[6] -ne 'SettingsButton') { $problems.Add("the 7th Shift+Tab is '$($backward[6])', expected Settings (a closed loop)") }
 
   # 2. Enter on Refresh reads the snapshot; focus stays on Refresh and Diagnose becomes enabled.
   Write-Trace 'Refresh by Enter'
@@ -177,11 +180,11 @@ try {
   $null = Reach-Stop $app 'to Diagnose' -Id 'Diagnose' -MaxPresses 3
   Send-FoundryKey $app Enter -SettleMs 300
   if (-not (Test-Text $app 'Report' 'Request: TCP connect 127\.0\.0\.1 port 3901')) {
-    $firstLines = ((Get-FoundryValue $app 'Report') -split "`r?`n" | Select-Object -First 3) -join ' / '
+    $firstLines = (@((Get-FoundryValue $app 'Report') -split '[\r\n]+') | Select-Object -First 3) -join ' / '
     $problems.Add("the report does not name the request 'TCP connect 127.0.0.1 port 3901'; its first lines are: $firstLines")
   }
   if (-not (Test-Text $app 'Status' '^Verdict: ')) { $problems.Add("after Enter on Diagnose the status line says: $(Get-FoundryValue $app 'Status')") }
-  $summary['reportRequest'] = [string](((Get-FoundryValue $app 'Report') -split "`r?`n") | Where-Object { $_ -like 'Request:*' } | Select-Object -First 1)
+  $summary['reportRequest'] = [string](@((Get-FoundryValue $app 'Report') -split '[\r\n]+') | Where-Object { $_ -like 'Request:*' } | Select-Object -First 1)
   $summary['statusAfterDiagnose'] = Get-FoundryValue $app 'Status'
   $f = Add-Stop 'after Diagnose' $app
   if (-not $f.InApp -or $f.AutomationId -ne 'Diagnose') { $problems.Add("after Enter on Diagnose, focus is on '$($f.Name)' ($($f.AutomationId); in app: $($f.InApp)), not Diagnose") }
