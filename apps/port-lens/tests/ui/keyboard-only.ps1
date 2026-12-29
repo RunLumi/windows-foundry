@@ -28,14 +28,18 @@ At -ScalePercent other than 100 the display's scale is set for the run and resto
 96 x scale / 100 dpi on its launch capture (launch.png), so a run at another scale fails rather than testing the wrong size.
 dpi-scale-gates.ps1 runs it at 100% and at 150% on a 1920 x 1080 display.
 
-Usage: pwsh -File keyboard-only.ps1 -Exe <PortLens.App.exe> [-Out <folder>] [-ScalePercent 100]
+With -AppUserModelId (<PackageFamilyName>!App of an installed MSIX package) the app under test is the installed one, activated
+through the shell with its package identity. tools/msix-smoke.ps1 -Drive passes it. Without it the exe is started directly.
+
+Usage: pwsh -File keyboard-only.ps1 -Exe <PortLens.App.exe> [-AppUserModelId <PackageFamilyName>!App] [-Out <folder>] [-ScalePercent 100]
 Writes keyboard-only.json and trace.log to <Out> (on GitHub Actions: ui-capture\port-lens\keyboard-only, which the workflow
 uploads) and prints the summary. Exit code 0 means every check passed.
 #>
 param(
   [Parameter(Mandatory)][string]$Exe,
   [string]$Out = '',
-  [ValidateRange(100, 300)][int]$ScalePercent = 100
+  [ValidateRange(100, 300)][int]$ScalePercent = 100,
+  [string]$AppUserModelId = ''
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
@@ -49,7 +53,7 @@ $Exe = (Resolve-Path $Exe).Path
 
 $problems = New-Object System.Collections.Generic.List[string]
 $stops = New-Object System.Collections.Generic.List[object]
-$summary = [ordered]@{ exe = $Exe }
+$summary = [ordered]@{ exe = $Exe; appUserModelId = $AppUserModelId }
 
 function Write-Trace([string]$Message) {
   Add-Content -LiteralPath (Join-Path $Out 'trace.log') -Value ('{0:HH:mm:ss.fff} {1}' -f (Get-Date), $Message)
@@ -128,7 +132,7 @@ $app = $null
 $previousScale = $null
 try {
   if ($ScalePercent -ne 100) { $previousScale = Set-FoundryDpiScale -Percent $ScalePercent }
-  $app = Start-FoundryApp -Exe $Exe
+  $app = Start-FoundryApp -Exe $Exe -AppUserModelId $AppUserModelId
   Maximize-FoundryWindow -App $app
   Assert-FoundryForeground -App $app
   Start-Sleep -Milliseconds 500

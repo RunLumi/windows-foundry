@@ -14,11 +14,16 @@ colours equal the ones in its theme file). After each gate it restores the setti
 settings are per user, so the script refuses to run outside GitHub Actions unless -AllowSystemChanges is given. It presses keys
 only through keyboard-only.ps1 and writes theme-gates.json with every gate's numbers.
 
-Usage: pwsh -File theme-gates.ps1 -Exe <PortLens.App.exe> [-Out <folder>] [-AllowSystemChanges]
+With -AppUserModelId (<PackageFamilyName>!App of an installed MSIX package) the same gates run against the installed app.
+tools/msix-smoke.ps1 -Drive passes it, and msix-package.yml runs this script on the installed x64 test package (its drive input).
+keyboard-only.ps1 receives the same argument.
+
+Usage: pwsh -File theme-gates.ps1 -Exe <PortLens.App.exe> [-AppUserModelId <PackageFamilyName>!App] [-Out <folder>] [-AllowSystemChanges]
 Exit code 0 means every gate passed.
 #>
 param(
   [Parameter(Mandatory)][string]$Exe,
+  [string]$AppUserModelId = '',
   [string]$Out = $(if ($env:GITHUB_WORKSPACE) { Join-Path $env:GITHUB_WORKSPACE 'ui-capture\port-lens\theme-gates' } else { Join-Path ([IO.Path]::GetTempPath()) 'port-doctor-theme-gates' }),
   [double]$MaxOffPalette = 0.005,
   [switch]$AllowSystemChanges
@@ -43,7 +48,7 @@ $hcGates = [ordered]@{ 'hc-black' = 'High Contrast Black'; 'hc-white' = 'High Co
 # established; the order and the settle delays below are the change, and the registry values are recorded in each gate.
 $displays = @(@{ Width = 1920; Height = 1080 }, @{ Width = 1024; Height = 768 })
 $failed = [Collections.Generic.List[string]]::new()
-$report = [ordered]@{ exe = $Exe; maxOffPalette = $MaxOffPalette; gates = [ordered]@{} }
+$report = [ordered]@{ exe = $Exe; appUserModelId = $AppUserModelId; maxOffPalette = $MaxOffPalette; gates = [ordered]@{} }
 
 function Get-PngWidth([string]$Path) {
   $bmp = [Drawing.Bitmap]::new($Path)
@@ -81,7 +86,9 @@ function Invoke-ThemeGate([string]$Name, [string]$AppTheme, [string]$HighContras
       }
       $palette = Get-FoundryPalette
     }
-    & pwsh -NoProfile -File $keyboardScript -Exe $Exe -Out $dir -ScalePercent 100
+    $keyboardArgs = @('-NoProfile', '-File', $keyboardScript, '-Exe', $Exe, '-Out', $dir, '-ScalePercent', '100')
+    if ($AppUserModelId) { $keyboardArgs += @('-AppUserModelId', $AppUserModelId) }
+    & pwsh @keyboardArgs
     if ($LASTEXITCODE -ne 0) { $problems.Add("the keyboard-only core task failed (see keyboard-only.json in $Name)") }
     if ($AppTheme) { $gate['appsUseLightTheme after the run (0 is dark)'] = Get-AppsUseLightTheme }
     foreach ($shot in 'launch.png', 'after-diagnose.png') {

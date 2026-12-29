@@ -300,7 +300,12 @@ function Assert-FoundryForeground {
     [void][FoundryUi.Keys]::Activate($hwnd)
     Start-Sleep -Milliseconds 100
   }
-  throw "The app window is not in the foreground; refusing to send keys to another program"
+  # Name the window that holds the foreground, so a failure says what is in front of the app (for example a system dialog).
+  $fgPid = [uint32]0
+  [void][FoundryUi.Keys]::GetWindowThreadProcessId([FoundryUi.Keys]::GetForegroundWindow(), [ref]$fgPid)
+  $fg = if ($fgPid) { Get-Process -Id $fgPid -ErrorAction SilentlyContinue } else { $null }
+  $fgDesc = if ($fg) { "'$($fg.ProcessName)' pid $fgPid, main window title '$($fg.MainWindowTitle)'" } else { "pid $fgPid" }
+  throw "The app window is not in the foreground; refusing to send keys to another program (foreground: $fgDesc; app pid $($App.Process.Id))"
 }
 
 function Send-FoundryKey {
