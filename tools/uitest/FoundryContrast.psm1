@@ -149,6 +149,25 @@ public static object[] ContrastMode(byte[] p, int width, int height, int l, int 
     }
   return ModeOf(counts, total);
 }
+
+// The bounding box of the pixels in the rectangle l,t to r,b that differ from colour bg by more than tolerance (RGB
+// distance). Returns left, top, right and bottom (right and bottom exclusive) and the number of such pixels; the count is 0
+// when there are none, and the box is then empty.
+public static int[] InkBox(byte[] p, int width, int height, int l, int t, int r, int b, int bg, double tolerance) {
+  l = Math.Max(0, l); t = Math.Max(0, t); r = Math.Min(width, r); b = Math.Min(height, b);
+  int minX = int.MaxValue, minY = int.MaxValue, maxX = -1, maxY = -1, count = 0;
+  for (int y = t; y < b; y++)
+    for (int x = l; x < r; x++) {
+      if (Distance(Px(p, (y * width + x) * 4), bg) <= tolerance) continue;
+      count++;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  if (count == 0) return new int[] { 0, 0, 0, 0, 0 };
+  return new int[] { minX, minY, maxX + 1, maxY + 1, count };
+}
 '@
 }
 
@@ -317,39 +336,51 @@ function Get-FoundryContrastRatio {
 }
 
 function Get-FoundryTextBackground {
-  <# For each text line box (Left, Top, Right, Bottom and Name, in the window image's pixels, as Get-FoundryTextElements gives
-     them): Background, the most common colour inside the box, which is the colour the text sits on (the text's own fill, a box
-     behind it, or the window), with BackgroundShare, that colour's share of the box; Text, the most common colour inside the box
-     that differs from Background by more than TextTolerance (RGB distance), with TextPixels, how many pixels have it; Ratio, the
-     WCAG contrast ratio of Text on Background; Box, true when Background is not WindowColour (the window's own colour), so the
-     text sits on a box of its own; and Outside, the most common colour of a ring Margin pixels wide around the box, with
-     RingShare, the ring's share in that colour (the colour next to the text: the box it sits in, or the window). Source is copied
-     from the box when it has one. WindowColour -1 leaves Box empty. The boxes must be tight to the text, which
-     Get-FoundryTextElements gives from UI Automation's text lines: a box much wider than its text takes in the window around the
-     text, and the answer is then the window's, not the text's. Report only: nothing here decides pass or fail. Width and Height
-     are the PNG's size in pixels. #>
+  <# For each text element box (Left, Top, Right, Bottom and Name, in the window image's pixels, as Get-FoundryTextElements
+     gives them). Surround is the most common colour along the element's own border, the colour around its text at the
+     edge of the box. Ink is the smallest box around the pixels in the element's box that differ from Surround by more than
+     InkTolerance: the text, and any box behind it that differs from Surround, with the empty space left out. Background is
+     the most common colour inside Ink, the colour the text sits on, with BackgroundShare, its share of Ink. Text is the most
+     common colour inside Ink that differs from Background by more than TextTolerance (RGB distance), with TextPixels, how many
+     pixels have it. Ratio is the WCAG contrast ratio of Text on Background. Outside is the most common colour of a ring Margin
+     pixels around Ink, with RingShare its share in that colour. Left to Bottom are Ink's bounds. Source is copied from the
+     element when it has one. Report only: nothing here decides pass or fail. Width and Height are the PNG's size in pixels.
+     Known limits: when glyphs cover half of Ink or more, Background reads as the text colour; when an element's border is
+     split between two colours, Surround and Ink can be wrong. #>
   param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][int]$Width, [Parameter(Mandatory)][int]$Height,
-    [Parameter(Mandatory)][AllowEmptyCollection()]$Texts, [int]$WindowColour = -1, [int]$Margin = 4, [double]$TextTolerance = 24.0)
+    [Parameter(Mandatory)][AllowEmptyCollection()]$Texts, [int]$Margin = 4, [double]$InkTolerance = 24.0, [double]$TextTolerance = 24.0)
   $pixels = Read-FoundryPixels -Path $Path
   foreach ($t in $Texts) {
-    $inside = [FoundryContrast.Native]::RingMode($pixels, $Width, $Height, $t.Left, $t.Top, $t.Right, $t.Bottom, 0, 0, 0, 0)
+    $source = if ($t.PSObject.Properties['Source']) { $t.Source } else { $null }
+    $borderMode = [FoundryContrast.Native]::RingMode($pixels, $Width, $Height, $t.Left, $t.Top, $t.Right, $t.Bottom, $t.Left + 1, $t.Top + 1, $t.Right - 1, $t.Bottom - 1)
+    $surround = [int]$borderMode[0]
+    $ink = [FoundryContrast.Native]::InkBox($pixels, $Width, $Height, $t.Left, $t.Top, $t.Right, $t.Bottom, $surround, $InkTolerance)
+    if ($ink[4] -eq 0) {
+      [pscustomobject]@{
+        Name = $t.Name; Source = $source; Surround = if ($surround -ge 0) { '#{0:X6}' -f $surround } else { $null }
+        Left = $t.Left; Top = $t.Top; Right = $t.Right; Bottom = $t.Bottom
+        Background = $null; BackgroundShare = $null; Text = $null; TextPixels = 0; Ratio = $null; Outside = $null; RingShare = $null
+      }
+      continue
+    }
+    $l = $ink[0]; $top = $ink[1]; $r = $ink[2]; $b = $ink[3]
+    $inside = [FoundryContrast.Native]::RingMode($pixels, $Width, $Height, $l, $top, $r, $b, 0, 0, 0, 0)
     $background = [int]$inside[0]
     $backgroundShare = if ($inside[2] -gt 0) { [math]::Round([double]$inside[1] / [double]$inside[2], 2) } else { $null }
-    $text = [FoundryContrast.Native]::ContrastMode($pixels, $Width, $Height, $t.Left, $t.Top, $t.Right, $t.Bottom, $background, $TextTolerance)
+    $text = [FoundryContrast.Native]::ContrastMode($pixels, $Width, $Height, $l, $top, $r, $b, $background, $TextTolerance)
     $textColour = [int]$text[0]
-    $outside = [FoundryContrast.Native]::RingMode($pixels, $Width, $Height, $t.Left - $Margin, $t.Top - $Margin, $t.Right + $Margin, $t.Bottom + $Margin, $t.Left, $t.Top, $t.Right, $t.Bottom)
+    $outside = [FoundryContrast.Native]::RingMode($pixels, $Width, $Height, $l - $Margin, $top - $Margin, $r + $Margin, $b + $Margin, $l, $top, $r, $b)
     $outsideColour = [int]$outside[0]
     $outsideShare = if ($outside[2] -gt 0) { [math]::Round([double]$outside[1] / [double]$outside[2], 2) } else { $null }
     [pscustomobject]@{
-      Name = $t.Name
-      Source = if ($t.PSObject.Properties['Source']) { $t.Source } else { $null }
-      Left = $t.Left; Top = $t.Top; Right = $t.Right; Bottom = $t.Bottom
+      Name = $t.Name; Source = $source
+      Surround = if ($surround -ge 0) { '#{0:X6}' -f $surround } else { $null }
+      Left = $l; Top = $top; Right = $r; Bottom = $b
       Background = if ($background -ge 0) { '#{0:X6}' -f $background } else { $null }
       BackgroundShare = $backgroundShare
       Text = if ($textColour -ge 0) { '#{0:X6}' -f $textColour } else { $null }
       TextPixels = [int]$text[1]
       Ratio = if ($textColour -ge 0 -and $background -ge 0) { Get-FoundryContrastRatio -Foreground $textColour -Background $background } else { $null }
-      Box = if ($WindowColour -ge 0 -and $background -ge 0) { $background -ne $WindowColour } else { $null }
       Outside = if ($outsideColour -ge 0) { '#{0:X6}' -f $outsideColour } else { $null }
       RingShare = $outsideShare
     }

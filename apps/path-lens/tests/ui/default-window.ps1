@@ -60,7 +60,6 @@ $problems = [Collections.Generic.List[string]]::new()
 $summary = [ordered]@{ exe = $Exe; scalePercent = $ScalePercent; appTheme = $AppTheme; highContrast = $HighContrast }
 $controls = [ordered]@{}
 $measures = [ordered]@{}     # with -TextBackground: the text elements of each state (report only)
-$script:windowColour = -1    # the window colour of the high contrast scheme, once it applies
 # The Windows high contrast schemes by the name Windows shows, and their theme files (in %WINDIR%\Resources\Ease of Access Themes).
 $themeFiles = @{ 'High Contrast Black' = 'hcblack.theme'; 'High Contrast White' = 'hcwhite.theme'; 'High Contrast #1' = 'hc1.theme'; 'High Contrast #2' = 'hc2.theme' }
 $script:palette = $null   # the scheme's system colours, read once it has applied
@@ -230,7 +229,7 @@ function Measure-TextBackground([string]$Label, $Shot, $App) {
   if (-not $TextBackground) { return }
   $frame = Get-FoundryWindowFrame -App $App
   $texts = @(Get-FoundryTextElements -App $App -Window $frame)
-  $measures[$Label] = @(Get-FoundryTextBackground -Path $Shot.Path -Width $Shot.Width -Height $Shot.Height -Texts $texts -WindowColour $script:windowColour)
+  $measures[$Label] = @(Get-FoundryTextBackground -Path $Shot.Path -Width $Shot.Width -Height $Shot.Height -Texts $texts)
 }
 
 $app = $null
@@ -241,7 +240,6 @@ try {
   if ($HighContrast) {
     $hcChanged = $true
     $scheme = Set-FoundryHighContrastScheme -Scheme $HighContrast -ThemeFile $themeFiles[$HighContrast]
-    $script:windowColour = [int]$scheme.Window
     $summary['scheme'] = [ordered]@{ applied = $scheme.Applied; method = $scheme.Method; window = ('#{0:X6}' -f $scheme.Window); windowText = ('#{0:X6}' -f $scheme.WindowText) }
     if (-not $scheme.Applied) { $problems.Add(('{0}: the scheme did not apply; its window and window text are #{1:X6} and #{2:X6}, and its theme file lists #{3:X6} and #{4:X6}' -f $HighContrast, $scheme.Window, $scheme.WindowText, $scheme.ExpectedWindow, $scheme.ExpectedWindowText)) }
     $script:palette = Get-FoundryPalette
