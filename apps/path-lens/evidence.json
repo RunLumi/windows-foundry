@@ -67,6 +67,14 @@
       "date": "2026-12-29",
       "source": "PRODUCT.md#dark-and-high-contrast-with-the-path-review-open-2026-12-29",
       "public": false
+    },
+    {
+      "id": "text-behind-labels-high-contrast",
+      "result": "At 1024 x 768 and 100%, PATH review open at the top: every measured label is at least 5.32:1 against the colour behind it (10 of 11 elements per scheme; lowest 5.32 to 8.63 across the four schemes). Labels in High Contrast Black and #1 sit on boxes filled with the scheme's Window colour over a black page.",
+      "caveat": "GitHub's Windows runner only, with a build that has no telemetry values. Report-only measurement from the window image, not a certified audit. The title's row is indicative; the User PATH row has no measurable ink. Not measured: 150% and 200% scale with this helper, the dark theme, Narrator, ARM64, the installed package.",
+      "date": "2026-12-29",
+      "source": "PRODUCT.md#text-behind-each-label-high-contrast-schemes-2026-12-29",
+      "public": false
     }
   ]
 }
