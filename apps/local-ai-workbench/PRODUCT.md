@@ -129,5 +129,31 @@ The drive types only into Previous version. An earlier draft also typed into New
 
 **Findings for owner review:**
 1. At the default size New version is reached by scrolling: its header shows, but its box is below the visible part of the fields panel at both scales (the 150% light capture shows it). This is the 2026-12-27 layout decision, which this drive does not change.
-2. In High Contrast Black some text sits on a gray box that the window does not have: the title, the description, the field labels, the Results label and the status line (150% capture). The text stays readable, and the palette check passes because the gray is the system window colour (#202020). The cause, a text background in the XAML or the template, was not checked.
+2. In High Contrast Black some text sits on a gray box that the window does not have: the title, the description, the field labels, the Results label and the status line (150% capture). The text stays readable, and the palette check passes because the gray is the system window colour (#202020). The app's XAML and code set no background on these elements (searched 2026-12-29), so the boxes come from WinUI's default styles or the framework in high contrast; see the section below.
 3. `file-organizer`'s `tests/ui/themes.ps1` keeps its own copy of the high contrast helpers. `tools/uitest/FoundryContrast.psm1` is the shared copy used here; moving that drive onto it is a separate change.
+
+## Text behind the labels in the high contrast schemes (2026-12-29)
+`tests/ui/text-background.ps1` (new, report only) runs `themes.ps1 -TextBackground` on the published x64 exe at 1920 x 1080 and 100%, at the default window size, on the window image saved after one line is typed into Previous version. `themes.ps1` gains the `-TextBackground` switch; its gates are unchanged. The shared `FoundryContrast.psm1` gains `Test-FoundryTextBackgroundSelfTest`, which the drive runs first: `Get-FoundryTextBackground` on a synthetic image with known values (gray #808080 behind white at 3.95:1; black behind white at 21:1). It passed.
+
+**Verified** on GitHub's Windows runner (`ui-capture.yml`, drive `apps/local-ai-workbench/tests/ui/text-background.ps1`, head b2fc43a): run [52529095810](https://github.com/RunLumi/windows-foundry/actions/runs/52529095810) passed with exit 0: the self-test, the `themes.ps1` gates in all six modes, and a measurement in each high contrast scheme. The element boxes come from UI Automation; Source is `element` on every row, because UI Automation gave no text-line boxes for these labels.
+
+| Scheme | Box behind the text | Text | Ratio |
+| --- | --- | --- | ---: |
+| High Contrast Black | #202020 | #FFFFFF | 16.29:1 |
+| High Contrast #1 | #2D3236 | #FFFFFF | 12.95:1 |
+| High Contrast White | #FFFAEF | #3D3D3D | 10.43:1 |
+| High Contrast #2 | none (the page is #000000) | #FFFFFF | 21:1 |
+
+In the three schemes with a box, six of the seven elements (the title, Previous version, New version, Compare clauses, Results and the status line) sit on that colour and measure the ratio above. The lowest of these clean measures is 10.43:1.
+
+**The description row is not a measurement.** Its element box (840 x 38 px) includes the black page between and beside its two text lines. The helper takes the most common colour that contrasts with the box colour as the text, so it read the page as text: 1.29:1 in High Contrast Black and 1.62:1 in #1 (black "text"), and 20.17:1 in White (black "text"). The pixels show the real text: in High Contrast Black the description's box holds 21,626 pixels of #202020, 4,568 of #000000 (the page) and 907 of #FFFFFF, and the capture shows white text on the gray boxes, readable. The three rows are not quoted. On the same box and text colours as the labels the description would measure 16.29:1 (Black) and 12.95:1 (#1); in White its text is probably the labels' #3D3D3D, so 10.43:1. Neither value is measured as such.
+
+**Source of the boxes.** The app's XAML and code set no background or brush on these elements (searched 2026-12-29: `MainWindow.xaml` sets none, `App.xaml` holds only the WinUI controls resources, and no file in the app's folder sets `Background` or `Brush`). The boxes are therefore drawn by WinUI's default styles or the framework in high contrast. Which one was not identified.
+
+**Not verified:** Light and Dark text (not measured); 200% scale; Narrator; ARM64; the installed package; the helper's text choice next to a page, which is not fixed. Command Doctor's text numbers of 2026-12-29 (`apps/path-lens/PRODUCT.md`) come from the same helper and may carry the same artefact where a box includes page pixels; they were not re-checked here.
+
+**Owner decision, not made here:** whether the boxes behind the text in High Contrast Black, #1 and White are wanted (one decision for this app and Command Doctor). Legibility is not the question: the clean measures are 10.43:1 or better.
+
+**Next step, not done:** change the helper so the text colour is chosen among pixels that are not the page colour (or use text-line boxes), with a self-test case for a page inside a box. Then re-measure this app and Command Doctor before quoting new numbers. The helper is shared, so this is a separate change.
+
+Evidence: one non-public entry in `evidence.json` (2026-12-29).
