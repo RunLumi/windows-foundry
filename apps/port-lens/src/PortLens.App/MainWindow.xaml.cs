@@ -16,7 +16,23 @@ public sealed partial class MainWindow : Window
     private Dictionary<int, string> names = [];
     private DateTimeOffset? observedAt;
     private string report = "";
-    public MainWindow() { InitializeComponent(); Foundry.UsageStatistics.Bind(ShareUsageToggle); }
+    private bool refreshing;
+    private bool startedOnRefresh;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        Foundry.UsageStatistics.Bind(ShareUsageToggle);
+        // Keyboard users start on Refresh, the first action: the endpoint list stays empty until a snapshot is read.
+        Refresh.Loaded += (_, _) => FocusFirstAction();
+        Activated += (_, _) => FocusFirstAction();
+    }
+
+    private void FocusFirstAction()
+    {
+        if (startedOnRefresh) return;
+        startedOnRefresh = Refresh.Focus(FocusState.Programmatic);
+    }
 
     private static string ProcessName(int pid)
     {
@@ -81,10 +97,14 @@ public sealed partial class MainWindow : Window
 
     private async void RefreshClicked(object sender, RoutedEventArgs e)
     {
-        Refresh.IsEnabled = Diagnose.IsEnabled = CopyReport.IsEnabled = false;
+        // Refresh stays enabled while it runs: a disabled button that has focus loses it, and keyboard users would land on
+        // the next control. A second request is ignored until the first one finishes.
+        if (refreshing) return;
+        Diagnose.IsEnabled = CopyReport.IsEnabled = false;
         observedAt = null; endpoints = []; snapshot = []; reservations = null; report = "";
         Rows.ItemsSource = null; Report.Text = "";
         Status.Text = "Reading endpoints and excluded port ranges...";
+        refreshing = true;
         try
         {
             var rows = NetstatParser.Parse(await Task.Run(() => RunSystemTool("netstat.exe", "-ano")));
@@ -100,7 +120,7 @@ public sealed partial class MainWindow : Window
         catch (OperationCanceledException) { Status.Text = "Snapshot timed out. Refresh to retry."; }
         catch (Exception ex) when (ex is IOException or Win32Exception or InvalidOperationException or UnauthorizedAccessException)
         { Status.Text = ex.Message; }
-        finally { Refresh.IsEnabled = true; }
+        finally { refreshing = false; }
     }
 
     private void DiagnoseClicked(object sender, RoutedEventArgs e)
