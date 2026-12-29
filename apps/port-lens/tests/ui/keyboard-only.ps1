@@ -245,6 +245,10 @@ try {
     $named = @($issues | ForEach-Object { "$($_.Type) $($_.AutomationId)" }) -join ', '
     $problems.Add("$($issues.Count) interactive control(s) have no accessible name: $named")
   }
+  # The endpoint list has the control type List, which the check above does not read, so its name is checked here.
+  $endpointList = Find-FoundryElement $app 'Rows'
+  $summary['endpointListName'] = $endpointList.Current.Name
+  if (-not "$($endpointList.Current.Name)".Trim()) { $problems.Add('the endpoint list (Rows) has no accessible name') }
   $unnamed = @($stops.ToArray() | Where-Object { $_.inApp -and -not "$($_.name)".Trim() } | ForEach-Object { if ($_.id) { $_.id } else { "at step '$($_.step)'" } } | Select-Object -Unique)
   foreach ($label in $unnamed) { $problems.Add("focus stop $label has no accessible name") }
 
