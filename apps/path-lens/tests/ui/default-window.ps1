@@ -28,7 +28,12 @@ file-organizer's themes.ps1 checks them; the helpers are in tools/uitest/Foundry
 drive changes them, so it refuses to run outside GitHub Actions unless -AllowSystemChanges is given. The app theme, the high
 contrast setting and its scheme values are restored in a finally block, even when a check fails.
 
-Usage: pwsh -File default-window.ps1 -Exe <PathLens.App.exe> [-Out <folder>] [-ScalePercent 100] [-ExpandReview] [-AppTheme Light|Dark | -HighContrast <scheme>] [-AllowSystemChanges]
+With -TextBackground (report only, never a problem) the drive also records, in each state it saves (the PATH review closed, open at
+the top, and open and scrolled to the bottom), every text element's bounds, the colour around it, its text colour and the WCAG
+contrast ratio between the two (Get-FoundryTextBackground). The rows go to default-window.json under textBackground;
+text-background.ps1 runs this for the four high contrast schemes.
+
+Usage: pwsh -File default-window.ps1 -Exe <PathLens.App.exe> [-Out <folder>] [-ScalePercent 100] [-ExpandReview] [-AppTheme Light|Dark | -HighContrast <scheme>] [-AllowSystemChanges] [-TextBackground]
 #>
 param(
   [Parameter(Mandatory)][string]$Exe,
@@ -38,7 +43,8 @@ param(
   [ValidateSet('Light', 'Dark')][string]$AppTheme,
   [ValidateSet('High Contrast Black', 'High Contrast White', 'High Contrast #1', 'High Contrast #2')][string]$HighContrast,
   [double]$MaxOffPalette = 0.005,
-  [switch]$AllowSystemChanges
+  [switch]$AllowSystemChanges,
+  [switch]$TextBackground
 )
 $ErrorActionPreference = 'Stop'
 if ($AppTheme -and $HighContrast) { throw 'Pass -AppTheme or -HighContrast, not both.' }
@@ -53,6 +59,8 @@ $f = $ScalePercent / 100.0   # physical pixels per DIP
 $problems = [Collections.Generic.List[string]]::new()
 $summary = [ordered]@{ exe = $Exe; scalePercent = $ScalePercent; appTheme = $AppTheme; highContrast = $HighContrast }
 $controls = [ordered]@{}
+$measures = [ordered]@{}     # with -TextBackground: the text elements of each state (report only)
+$script:windowColour = -1    # the window colour of the high contrast scheme, once it applies
 # The Windows high contrast schemes by the name Windows shows, and their theme files (in %WINDIR%\Resources\Ease of Access Themes).
 $themeFiles = @{ 'High Contrast Black' = 'hcblack.theme'; 'High Contrast White' = 'hcwhite.theme'; 'High Contrast #1' = 'hc1.theme'; 'High Contrast #2' = 'hc2.theme' }
 $script:palette = $null   # the scheme's system colours, read once it has applied
@@ -216,6 +224,15 @@ function Measure-ExpandedBottom($App, [string]$Label, $Window) {
   Test-ElementsInside $Label $elements $Window
 }
 
+function Measure-TextBackground([string]$Label, $Shot, $App) {
+  <# Report only, never a problem: each text element of the window, with the colour around it and its contrast with its text
+     (Get-FoundryTextBackground), for the state named Label. Runs only with -TextBackground. #>
+  if (-not $TextBackground) { return }
+  $frame = Get-FoundryWindowFrame -App $App
+  $texts = @(Get-FoundryTextElements -App $App -Window $frame)
+  $measures[$Label] = @(Get-FoundryTextBackground -Path $Shot.Path -Width $Shot.Width -Height $Shot.Height -Texts $texts -WindowColour $script:windowColour)
+}
+
 $app = $null
 $previousScale = $null
 try {
@@ -224,6 +241,7 @@ try {
   if ($HighContrast) {
     $hcChanged = $true
     $scheme = Set-FoundryHighContrastScheme -Scheme $HighContrast -ThemeFile $themeFiles[$HighContrast]
+    $script:windowColour = [int]$scheme.Window
     $summary['scheme'] = [ordered]@{ applied = $scheme.Applied; method = $scheme.Method; window = ('#{0:X6}' -f $scheme.Window); windowText = ('#{0:X6}' -f $scheme.WindowText) }
     if (-not $scheme.Applied) { $problems.Add(('{0}: the scheme did not apply; its window and window text are #{1:X6} and #{2:X6}, and its theme file lists #{3:X6} and #{4:X6}' -f $HighContrast, $scheme.Window, $scheme.WindowText, $scheme.ExpectedWindow, $scheme.ExpectedWindowText)) }
     $script:palette = Get-FoundryPalette
@@ -233,6 +251,7 @@ try {
   Start-Sleep -Milliseconds 800   # the first layout pass
   $launch = Save-FoundryWindowImage $app (Join-Path $Out 'launch.png')
   Test-Appearance 'launch' $launch
+  Measure-TextBackground 'review closed' $launch $app
   $summary['dpi'] = $launch.Dpi
   $expectedDpi = [int](96 * $ScalePercent / 100)
   if ($launch.Dpi -ne $expectedDpi) { $problems.Add("the app reports $($launch.Dpi) dpi, not $expectedDpi for a $ScalePercent% display") }
@@ -261,10 +280,14 @@ try {
     Start-Sleep -Milliseconds 800                  # the expand animation and the layout pass
     $page = Get-FoundryScrollAncestor (Find-FoundryElement $app 'Status')
     Set-PageScroll $page 0
-    Test-Appearance 'review open, page at the top' (Save-FoundryWindowImage $app (Join-Path $Out 'expanded.png'))
+    $shotTop = Save-FoundryWindowImage $app (Join-Path $Out 'expanded.png')
+    Test-Appearance 'review open, page at the top' $shotTop
+    Measure-TextBackground 'review open, page at the top' $shotTop $app
     Measure-ExpandedTop $app 'as opened' (Get-FoundryWindowFrame -App $app)
     Set-PageScroll $page 100
-    Test-Appearance 'review open, page at the bottom' (Save-FoundryWindowImage $app (Join-Path $Out 'expanded-bottom.png'))
+    $shotBottom = Save-FoundryWindowImage $app (Join-Path $Out 'expanded-bottom.png')
+    Test-Appearance 'review open, page at the bottom' $shotBottom
+    Measure-TextBackground 'review open, page at the bottom' $shotBottom $app
     Measure-ExpandedBottom $app 'as opened, scrolled to the bottom' (Get-FoundryWindowFrame -App $app)
     (Find-FoundryElement $app 'Refresh' -ByName).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     Wait-FoundryText $app 'Summary' -Pattern 'Refresh to inspect PATH' -Not | Out-Null
@@ -286,6 +309,7 @@ try {
 }
 
 $summary['controls'] = $controls
+if ($TextBackground) { $summary['textBackground'] = $measures }
 $summary['problems'] = $problems.ToArray()
 $summary['result'] = if ($problems.Count -eq 0) { 'passed' } else { 'failed' }
 $json = $summary | ConvertTo-Json -Depth 6

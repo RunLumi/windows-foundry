@@ -106,6 +106,49 @@ public static object[] OffPalette(byte[] p, int[] palette, double tolerance) {
   for (int t = 0; t < sorted.Count && t < 8; t++) top.Add(string.Format("#{0:X6} x{1}", sorted[t].Key, sorted[t].Value));
   return new object[] { (double)offCount / n, string.Join(", ", top) };
 }
+
+static object[] ModeOf(System.Collections.Generic.Dictionary<int, int> counts, int total) {
+  int best = -1, bestCount = 0;
+  foreach (var kv in counts) if (kv.Value > bestCount) { best = kv.Key; bestCount = kv.Value; }
+  return new object[] { best, bestCount, total };
+}
+
+static double Distance(int a, int b) {
+  double dr = (a >> 16 & 255) - (b >> 16 & 255), dg = (a >> 8 & 255) - (b >> 8 & 255), db = (a & 255) - (b & 255);
+  return Math.Sqrt(dr * dr + dg * dg + db * db);
+}
+
+// The most common colour in the rectangle l,t to r,b of a BGRA image (right and bottom exclusive, clipped to the image),
+// leaving out the rectangle il,it to ir,ib. Returns the colour as 0xRRGGBB (-1 when nothing is left), its count and the
+// number of pixels counted.
+public static object[] RingMode(byte[] p, int width, int height, int l, int t, int r, int b, int il, int it, int ir, int ib) {
+  l = Math.Max(0, l); t = Math.Max(0, t); r = Math.Min(width, r); b = Math.Min(height, b);
+  var counts = new System.Collections.Generic.Dictionary<int, int>();
+  int total = 0;
+  for (int y = t; y < b; y++)
+    for (int x = l; x < r; x++) {
+      if (x >= il && x < ir && y >= it && y < ib) continue;
+      int c = Px(p, (y * width + x) * 4);
+      int k; counts.TryGetValue(c, out k); counts[c] = k + 1; total++;
+    }
+  return ModeOf(counts, total);
+}
+
+// The most common colour among the pixels of the rectangle l,t to r,b that differ from colour bg by more than tolerance
+// (RGB distance). Returns the colour (-1 when none), its count and the number of pixels in the rectangle.
+public static object[] ContrastMode(byte[] p, int width, int height, int l, int t, int r, int b, int bg, double tolerance) {
+  l = Math.Max(0, l); t = Math.Max(0, t); r = Math.Min(width, r); b = Math.Min(height, b);
+  var counts = new System.Collections.Generic.Dictionary<int, int>();
+  int total = 0;
+  for (int y = t; y < b; y++)
+    for (int x = l; x < r; x++) {
+      int c = Px(p, (y * width + x) * 4);
+      total++;
+      if (Distance(c, bg) <= tolerance) continue;
+      int k; counts.TryGetValue(c, out k); counts[c] = k + 1;
+    }
+  return ModeOf(counts, total);
+}
 '@
 }
 
@@ -255,6 +298,58 @@ function Test-FoundryPalette {
   }
 }
 
+function Get-FoundryRelativeLuminance {
+  <# WCAG relative luminance (0 to 1) of a 0xRRGGBB colour. #>
+  param([Parameter(Mandatory)][int]$Colour)
+  $lin = @(foreach ($shift in 16, 8, 0) {
+      $c = (($Colour -shr $shift) -band 255) / 255.0
+      if ($c -le 0.03928) { $c / 12.92 } else { [math]::Pow(($c + 0.055) / 1.055, 2.4) }
+    })
+  0.2126 * $lin[0] + 0.7152 * $lin[1] + 0.0722 * $lin[2]
+}
+
+function Get-FoundryContrastRatio {
+  <# WCAG contrast ratio (1 to 21) between two 0xRRGGBB colours, to two decimals. #>
+  param([Parameter(Mandatory)][int]$Foreground, [Parameter(Mandatory)][int]$Background)
+  $a = Get-FoundryRelativeLuminance -Colour $Foreground
+  $b = Get-FoundryRelativeLuminance -Colour $Background
+  [math]::Round(([math]::Max($a, $b) + 0.05) / ([math]::Min($a, $b) + 0.05), 2)
+}
+
+function Get-FoundryTextBackground {
+  <# For each text box (Left, Top, Right, Bottom and Name, in the window image's pixels, as Get-FoundryTextElements gives them):
+     Background, the most common colour of a ring Margin pixels wide around the box, and RingShare, the share of the ring in
+     that colour; Text, the most common colour inside the box that differs from Background by more than TextTolerance (RGB
+     distance), and TextPixels, how many pixels have it; Ratio, the WCAG contrast ratio of Text on Background; and Box, true when
+     Background is not WindowColour (the window's own colour), so the text sits on a box of its own. WindowColour -1 leaves Box
+     empty. Report only: nothing here decides pass or fail. Width and Height are the PNG's size in pixels. #>
+  param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][int]$Width, [Parameter(Mandatory)][int]$Height,
+    [Parameter(Mandatory)][AllowEmptyCollection()]$Texts, [int]$WindowColour = -1, [int]$Margin = 4, [double]$TextTolerance = 24.0)
+  $pixels = Read-FoundryPixels -Path $Path
+  foreach ($t in $Texts) {
+    $ring = [FoundryContrast.Native]::RingMode($pixels, $Width, $Height, $t.Left - $Margin, $t.Top - $Margin, $t.Right + $Margin, $t.Bottom + $Margin, $t.Left, $t.Top, $t.Right, $t.Bottom)
+    $background = [int]$ring[0]
+    $ringShare = if ($ring[2] -gt 0) { [math]::Round([double]$ring[1] / [double]$ring[2], 2) } else { $null }
+    if ($background -lt 0) {
+      # No ring (the box fills the image): use the box itself.
+      $inner = [FoundryContrast.Native]::RingMode($pixels, $Width, $Height, $t.Left, $t.Top, $t.Right, $t.Bottom, 0, 0, 0, 0)
+      $background = [int]$inner[0]
+    }
+    $text = [FoundryContrast.Native]::ContrastMode($pixels, $Width, $Height, $t.Left, $t.Top, $t.Right, $t.Bottom, $background, $TextTolerance)
+    $textColour = [int]$text[0]
+    [pscustomobject]@{
+      Name = $t.Name; Left = $t.Left; Top = $t.Top; Right = $t.Right; Bottom = $t.Bottom
+      Background = if ($background -ge 0) { '#{0:X6}' -f $background } else { $null }
+      RingShare = $ringShare
+      Text = if ($textColour -ge 0) { '#{0:X6}' -f $textColour } else { $null }
+      TextPixels = [int]$text[1]
+      Ratio = if ($textColour -ge 0 -and $background -ge 0) { Get-FoundryContrastRatio -Foreground $textColour -Background $background } else { $null }
+      Box = if ($WindowColour -ge 0 -and $background -ge 0) { $background -ne $WindowColour } else { $null }
+    }
+  }
+}
+
 Export-ModuleMember -Function Get-FoundryHighContrast, Set-FoundryHighContrast, Get-FoundryHighContrastRegistry,
   Set-FoundryHighContrastRegistry, Get-FoundrySysColor, Get-FoundryPalette, Get-FoundrySchemeColors,
-  Set-FoundryHighContrastScheme, Restore-FoundryHighContrast, Read-FoundryPixels, Get-FoundryMedianLuminance, Test-FoundryPalette
+  Set-FoundryHighContrastScheme, Restore-FoundryHighContrast, Read-FoundryPixels, Get-FoundryMedianLuminance, Test-FoundryPalette,
+  Get-FoundryTextBackground, Get-FoundryContrastRatio

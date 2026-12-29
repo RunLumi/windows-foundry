@@ -336,7 +336,32 @@ function Get-FoundryFocus {
   }
 }
 
+function Get-FoundryTextElements {
+  <# The text elements of a window (ControlType Text) that have a name, are on screen and lie inside the window's frame. Each
+     box is relative to the frame's top left, in the pixels of the PNG that Save-FoundryWindowImage writes, so it can be read
+     with Get-FoundryTextBackground (FoundryContrast.psm1). Duplicates by name and box are dropped. #>
+  param([Parameter(Mandatory)]$App, [Parameter(Mandatory)]$Window)
+  $seen = @{}
+  $all = $App.Window.FindAll($script:Scope::Descendants, [Windows.Automation.Condition]::TrueCondition)
+  foreach ($e in $all) {
+    $c = $e.Current
+    if (-not $c.ControlType -or $c.ControlType.ProgrammaticName -ne 'ControlType.Text' -or $c.IsOffscreen) { continue }
+    $name = $c.Name.Trim()
+    if (-not $name) { continue }
+    $box = Get-FoundryElementBox $e
+    if (-not (Test-FoundryBoxInside $box $Window)) { continue }
+    $key = '{0}|{1}|{2}|{3}|{4}' -f $name, $box.Left, $box.Top, $box.Right, $box.Bottom
+    if ($seen.ContainsKey($key)) { continue }
+    $seen[$key] = $true
+    [pscustomobject]@{
+      Name = $name
+      Left = [int][math]::Round($box.Left - $Window.Left); Top = [int][math]::Round($box.Top - $Window.Top)
+      Right = [int][math]::Round($box.Right - $Window.Left); Bottom = [int][math]::Round($box.Bottom - $Window.Top)
+    }
+  }
+}
+
 Export-ModuleMember -Function Start-FoundryApp, Stop-FoundryApp, Find-FoundryElement, Set-FoundryValue, Get-FoundryValue,
   Invoke-FoundryButton, Wait-FoundryText, Get-FoundryAccessibilityIssues, Save-FoundryWindowImage, Set-FoundryAppTheme, Restore-FoundryAppTheme,
   Assert-FoundryForeground, Send-FoundryKey, Send-FoundryText, Get-FoundryFocus, Maximize-FoundryWindow, Close-FoundryApp, Wait-FoundryEnabled,
-  Get-FoundryElementBox, Get-FoundryWindowFrame, Test-FoundryBoxInside, Get-FoundryScrollAncestor
+  Get-FoundryElementBox, Get-FoundryWindowFrame, Test-FoundryBoxInside, Get-FoundryScrollAncestor, Get-FoundryTextElements
