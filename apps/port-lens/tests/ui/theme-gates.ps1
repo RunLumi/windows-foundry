@@ -1,0 +1,119 @@
+<#
+Port Doctor's core task in the dark app theme and in Windows' four high contrast schemes (accessibility gate: contrast,
+keyboard and accessible names; ROADMAP, Product P0 - Port Doctor). The UI capture workflow runs one drive per dispatch, so this
+script runs the gates in order, each in its own folder under -Out, and fails if any gate fails:
+  dark-1920x1080-100, dark-1024x768-100        the dark app theme at 100% on a 1920 x 1080 and a 1024 x 768 display
+  hc-black-, hc-white-, hc-1-, hc-2- (each size) each of Windows' four high contrast schemes at 100% on the same two displays
+In every gate keyboard-only.ps1 runs the whole core task with real key presses and checks focus, the report and the accessible
+names, as it does at 100% and 150% in dpi-scale-gates.ps1. This script also checks the two images that drive saves:
+  - high contrast: the window is drawn only in the scheme's system colours (Test-FoundryPalette, the check that file-organizer's
+    themes.ps1 and Command Doctor's default-window.ps1 use): no off-palette pixels and no filled area in another colour;
+  - dark theme: the window's median luminance is below 0.25.
+Before a gate it applies the theme or the scheme and checks that it took effect (a scheme must apply: its window and window text
+colours equal the ones in its theme file). After each gate it restores the setting it found, even when a check fails. Both
+settings are per user, so the script refuses to run outside GitHub Actions unless -AllowSystemChanges is given. It presses keys
+only through keyboard-only.ps1 and writes theme-gates.json with every gate's numbers.
+
+Usage: pwsh -File theme-gates.ps1 -Exe <PortLens.App.exe> [-Out <folder>] [-AllowSystemChanges]
+Exit code 0 means every gate passed.
+#>
+param(
+  [Parameter(Mandatory)][string]$Exe,
+  [string]$Out = $(if ($env:GITHUB_WORKSPACE) { Join-Path $env:GITHUB_WORKSPACE 'ui-capture\port-lens\theme-gates' } else { Join-Path ([IO.Path]::GetTempPath()) 'port-doctor-theme-gates' }),
+  [double]$MaxOffPalette = 0.005,
+  [switch]$AllowSystemChanges
+)
+$ErrorActionPreference = 'Stop'
+if (-not $env:GITHUB_ACTIONS -and -not $AllowSystemChanges) { throw 'This drive changes the app theme or Windows high contrast. Run it on GitHub Actions, or pass -AllowSystemChanges.' }
+Add-Type -AssemblyName System.Drawing
+$here = $PSScriptRoot
+$repo = (Resolve-Path (Join-Path $here '..\..\..\..')).Path
+Import-Module (Join-Path $repo 'tools\uitest\FoundryUi.psm1') -Force
+Import-Module (Join-Path $repo 'tools\uitest\FoundryDisplay.psm1') -Force
+Import-Module (Join-Path $repo 'tools\uitest\FoundryContrast.psm1') -Force
+New-Item -ItemType Directory -Force -Path $Out | Out-Null
+$Exe = (Resolve-Path $Exe).Path
+$keyboardScript = Join-Path $here 'keyboard-only.ps1'
+# The Windows high contrast schemes by the name Windows shows, and their theme files (in %WINDIR%\Resources\Ease of Access Themes).
+$themeFiles = @{ 'High Contrast Black' = 'hcblack.theme'; 'High Contrast White' = 'hcwhite.theme'; 'High Contrast #1' = 'hc1.theme'; 'High Contrast #2' = 'hc2.theme' }
+$modes = [ordered]@{
+  'dark'     = @{ AppTheme = 'Dark'; HighContrast = $null }
+  'hc-black' = @{ AppTheme = $null; HighContrast = 'High Contrast Black' }
+  'hc-white' = @{ AppTheme = $null; HighContrast = 'High Contrast White' }
+  'hc-1'     = @{ AppTheme = $null; HighContrast = 'High Contrast #1' }
+  'hc-2'     = @{ AppTheme = $null; HighContrast = 'High Contrast #2' }
+}
+$displays = @(@{ Width = 1920; Height = 1080 }, @{ Width = 1024; Height = 768 })
+$failed = [Collections.Generic.List[string]]::new()
+$report = [ordered]@{ exe = $Exe; maxOffPalette = $MaxOffPalette; gates = [ordered]@{} }
+
+function Get-PngWidth([string]$Path) {
+  $bmp = [Drawing.Bitmap]::new($Path)
+  try { return $bmp.Width } finally { $bmp.Dispose() }
+}
+
+function Invoke-ThemeGate([string]$Name, [string]$AppTheme, [string]$HighContrast) {
+  $dir = Join-Path $Out $Name
+  New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  $problems = [Collections.Generic.List[string]]::new()
+  $gate = [ordered]@{}
+  $hcBefore = Get-FoundryHighContrast
+  $hcRegistryBefore = Get-FoundryHighContrastRegistry
+  $themeBefore = $null
+  $themeChanged = $false
+  $hcChanged = $false
+  $palette = $null
+  try {
+    if ($AppTheme) { $themeBefore = Set-FoundryAppTheme -Theme $AppTheme; $themeChanged = $true }
+    if ($HighContrast) {
+      $hcChanged = $true
+      $scheme = Set-FoundryHighContrastScheme -Scheme $HighContrast -ThemeFile $themeFiles[$HighContrast]
+      $gate['scheme'] = [ordered]@{ applied = $scheme.Applied; method = $scheme.Method; window = ('#{0:X6}' -f $scheme.Window); windowText = ('#{0:X6}' -f $scheme.WindowText) }
+      if (-not $scheme.Applied) {
+        $problems.Add(('{0}: the scheme did not apply; its window and window text are #{1:X6} and #{2:X6}, and its theme file lists #{3:X6} and #{4:X6}' -f $HighContrast, $scheme.Window, $scheme.WindowText, $scheme.ExpectedWindow, $scheme.ExpectedWindowText))
+      }
+      $palette = Get-FoundryPalette
+    }
+    & pwsh -NoProfile -File $keyboardScript -Exe $Exe -Out $dir -ScalePercent 100
+    if ($LASTEXITCODE -ne 0) { $problems.Add("the keyboard-only core task failed (see keyboard-only.json in $Name)") }
+    foreach ($shot in 'launch.png', 'after-diagnose.png') {
+      $path = Join-Path $dir $shot
+      if (-not (Test-Path -LiteralPath $path)) { $problems.Add("$shot was not saved"); continue }
+      if ($HighContrast) {
+        $pal = Test-FoundryPalette -Path $path -Width (Get-PngWidth $path) -Palette $palette
+        $gate["colours ($shot)"] = [ordered]@{ offPalette = $pal.OffPalette; topOffPalette = $pal.TopOffPalette; filledOffPalette = $pal.FilledOffPalette; topFilledOffPalette = $pal.TopFilledOffPalette }
+        if ($pal.FilledOffPalette -gt $MaxOffPalette) { $problems.Add("${shot}: $([math]::Round($pal.FilledOffPalette * 100, 2))% of pixels are filled areas in colours that are not high contrast colours (limit $($MaxOffPalette * 100)%): $($pal.TopFilledOffPalette)") }
+        if ($pal.OffPalette -gt $MaxOffPalette) { $problems.Add("${shot}: $([math]::Round($pal.OffPalette * 100, 2))% of pixels are not high contrast colours (limit $($MaxOffPalette * 100)%): $($pal.TopOffPalette)") }
+      } else {
+        $lum = Get-FoundryMedianLuminance -Path $path
+        $gate["luminance ($shot)"] = [math]::Round($lum, 3)
+        if ($lum -gt 0.25) { $problems.Add("${shot}: median luminance $([math]::Round($lum, 3)); the window does not follow the dark theme") }
+      }
+    }
+  } catch {
+    $problems.Add("gate error: $($_.Exception.Message)")
+  } finally {
+    if ($hcChanged) { try { Restore-FoundryHighContrast -On $hcBefore -Registry $hcRegistryBefore } catch { $problems.Add("the high contrast setting could not be restored: $($_.Exception.Message)") } }
+    if ($themeChanged) { try { Restore-FoundryAppTheme $themeBefore } catch { $problems.Add("the app theme could not be restored: $($_.Exception.Message)") } }
+  }
+  $gate['problems'] = @($problems)
+  $gate['result'] = if ($problems.Count -eq 0) { 'passed' } else { 'failed' }
+  $report.gates[$Name] = $gate
+  Write-Host "== $Name : $($gate['result']) ($($problems.Count) problems)"
+  foreach ($p in $problems) { Write-Host "   problem: $p" }
+  if ($problems.Count) { $failed.Add($Name) }
+}
+
+foreach ($display in $displays) {
+  $size = "$($display.Width)x$($display.Height)-100"
+  Invoke-FoundryAtDisplayScale -Width $display.Width -Height $display.Height -Percent 100 -ScriptBlock {
+    foreach ($key in $modes.Keys) {
+      $mode = $modes[$key]
+      Invoke-ThemeGate "$key-$size" $mode.AppTheme $mode.HighContrast
+    }
+  }
+}
+
+Set-Content -LiteralPath (Join-Path $Out 'theme-gates.json') -Value ($report | ConvertTo-Json -Depth 8) -Encoding utf8
+if ($failed.Count) { throw "Port Doctor theme gates failed: $($failed -join ', ')" }
+Write-Host 'PASS: the core task passed in the dark theme and in the four high contrast schemes, at 100% on 1920 x 1080 and 1024 x 768; every saved image was drawn in the scheme''s system colours (high contrast) or below luminance 0.25 (dark).'
