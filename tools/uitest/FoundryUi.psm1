@@ -268,34 +268,6 @@ public static bool Activate(IntPtr hWnd) {
   finally { if (attached) AttachThreadInput(me, fg, false); }
 }
 static INPUT Key(ushort vk, ushort scan, uint flags) { var i = new INPUT { type = 1 }; i.u.ki = new KEYBDINPUT { wVk = vk, wScan = scan, dwFlags = flags }; return i; }
-static INPUT Mouse(uint flags) { var i = new INPUT { type = 0 }; i.u.mi = new MOUSEINPUT { dwFlags = flags }; return i; }
-[StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
-[StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
-[DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
-[DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT point);
-[DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hWnd, uint flags);
-[DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
-[DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
-// A click on the app's own caption activates its window, as a user's click does. The point must be the caption (the app
-// answers WM_NCHITTEST with HTCAPTION) and the app's window must be the top window there; otherwise nothing is clicked.
-public static bool ClickCaption(IntPtr hWnd) {
-  RECT r;
-  if (!GetWindowRect(hWnd, out r)) return false;
-  for (int dy = 4; dy <= 40; dy += 4) {
-    for (int dx = 100; dx <= 500; dx += 40) {
-      int x = r.Left + dx, y = r.Top + dy;
-      if (x >= r.Right || y >= r.Bottom) continue;
-      IntPtr hit;
-      IntPtr answer = SendMessageTimeout(hWnd, 0x0084, IntPtr.Zero, (IntPtr)(((y & 0xFFFF) << 16) | (x & 0xFFFF)), 0x0002, 500, out hit);
-      if (answer == IntPtr.Zero || hit.ToInt64() != 2) continue;
-      if (GetAncestor(WindowFromPoint(new POINT { X = x, Y = y }), 2) != hWnd) continue;
-      SetCursorPos(x, y);
-      try { Send(new[] { Mouse(0x0002), Mouse(0x0004) }); return true; }
-      catch (System.ComponentModel.Win32Exception) { return false; }
-    }
-  }
-  return false;
-}
 public static void Press(ushort[] modifiers, ushort vk) {
   var list = new System.Collections.Generic.List<INPUT>();
   foreach (var m in modifiers) list.Add(Key(m, 0, 0));
@@ -321,20 +293,19 @@ function Assert-FoundryForeground {
   <# Brings the app window to the front and throws unless the foreground window belongs to the app's process. #>
   param([Parameter(Mandatory)]$App)
   $hwnd = [IntPtr]$App.Window.Current.NativeWindowHandle
-  $clicked = $false
   for ($i = 0; $i -lt 20; $i++) {
     $pid2 = [uint32]0
     [void][FoundryUi.Keys]::GetWindowThreadProcessId([FoundryUi.Keys]::GetForegroundWindow(), [ref]$pid2)
     if ($pid2 -eq $App.Process.Id) { return }
     [void][FoundryUi.Keys]::Activate($hwnd)
-    # Plain activation was refused for a second on the windows-11-arm runner (run 52615574257). Then click the app's caption.
-    if ($i -eq 9 -and -not $clicked) { $clicked = [FoundryUi.Keys]::ClickCaption($hwnd) }
     Start-Sleep -Milliseconds 100
   }
+  # Name the window that holds the foreground, so a failure says what is in front of the app (for example a system dialog).
   $fgPid = [uint32]0
   [void][FoundryUi.Keys]::GetWindowThreadProcessId([FoundryUi.Keys]::GetForegroundWindow(), [ref]$fgPid)
-  $fgName = if ($fgPid) { (Get-Process -Id $fgPid -ErrorAction SilentlyContinue).ProcessName } else { '' }
-  throw "The app window is not in the foreground; refusing to send keys to another program (foreground: '$fgName' pid $fgPid; app pid $($App.Process.Id); caption click $(if ($clicked) { 'sent' } else { 'not sent' }))"
+  $fg = if ($fgPid) { Get-Process -Id $fgPid -ErrorAction SilentlyContinue } else { $null }
+  $fgDesc = if ($fg) { "'$($fg.ProcessName)' pid $fgPid, main window title '$($fg.MainWindowTitle)'" } else { "pid $fgPid" }
+  throw "The app window is not in the foreground; refusing to send keys to another program (foreground: $fgDesc; app pid $($App.Process.Id))"
 }
 
 function Send-FoundryKey {
