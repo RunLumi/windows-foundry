@@ -36,13 +36,11 @@ $Exe = (Resolve-Path $Exe).Path
 $keyboardScript = Join-Path $here 'keyboard-only.ps1'
 # The Windows high contrast schemes by the name Windows shows, and their theme files (in %WINDIR%\Resources\Ease of Access Themes).
 $themeFiles = @{ 'High Contrast Black' = 'hcblack.theme'; 'High Contrast White' = 'hcwhite.theme'; 'High Contrast #1' = 'hc1.theme'; 'High Contrast #2' = 'hc2.theme' }
-$modes = [ordered]@{
-  'dark'     = @{ AppTheme = 'Dark'; HighContrast = $null }
-  'hc-black' = @{ AppTheme = $null; HighContrast = 'High Contrast Black' }
-  'hc-white' = @{ AppTheme = $null; HighContrast = 'High Contrast White' }
-  'hc-1'     = @{ AppTheme = $null; HighContrast = 'High Contrast #1' }
-  'hc-2'     = @{ AppTheme = $null; HighContrast = 'High Contrast #2' }
-}
+$darkTheme = 'Dark'
+$hcGates = [ordered]@{ 'hc-black' = 'High Contrast Black'; 'hc-white' = 'High Contrast White'; 'hc-1' = 'High Contrast #1'; 'hc-2' = 'High Contrast #2' }
+# The dark gates run before the high contrast gates. In the first run the dark gate at 1024 x 768, which followed four high
+# contrast gates, launched in the light theme while the dark gate at 1920 x 1080, which ran first, was dark. The cause is not
+# established; the order and the settle delays below are the change, and the registry values are recorded in each gate.
 $displays = @(@{ Width = 1920; Height = 1080 }, @{ Width = 1024; Height = 768 })
 $failed = [Collections.Generic.List[string]]::new()
 $report = [ordered]@{ exe = $Exe; maxOffPalette = $MaxOffPalette; gates = [ordered]@{} }
@@ -50,6 +48,10 @@ $report = [ordered]@{ exe = $Exe; maxOffPalette = $MaxOffPalette; gates = [order
 function Get-PngWidth([string]$Path) {
   $bmp = [Drawing.Bitmap]::new($Path)
   try { return $bmp.Width } finally { $bmp.Dispose() }
+}
+
+function Get-AppsUseLightTheme {
+  (Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name AppsUseLightTheme -ErrorAction SilentlyContinue).AppsUseLightTheme
 }
 
 function Invoke-ThemeGate([string]$Name, [string]$AppTheme, [string]$HighContrast) {
@@ -64,7 +66,12 @@ function Invoke-ThemeGate([string]$Name, [string]$AppTheme, [string]$HighContras
   $hcChanged = $false
   $palette = $null
   try {
-    if ($AppTheme) { $themeBefore = Set-FoundryAppTheme -Theme $AppTheme; $themeChanged = $true }
+    if ($AppTheme) {
+      $themeBefore = Set-FoundryAppTheme -Theme $AppTheme
+      $themeChanged = $true
+      Start-Sleep -Seconds 3
+      $gate['appsUseLightTheme before the run (0 is dark)'] = Get-AppsUseLightTheme
+    }
     if ($HighContrast) {
       $hcChanged = $true
       $scheme = Set-FoundryHighContrastScheme -Scheme $HighContrast -ThemeFile $themeFiles[$HighContrast]
@@ -76,6 +83,7 @@ function Invoke-ThemeGate([string]$Name, [string]$AppTheme, [string]$HighContras
     }
     & pwsh -NoProfile -File $keyboardScript -Exe $Exe -Out $dir -ScalePercent 100
     if ($LASTEXITCODE -ne 0) { $problems.Add("the keyboard-only core task failed (see keyboard-only.json in $Name)") }
+    if ($AppTheme) { $gate['appsUseLightTheme after the run (0 is dark)'] = Get-AppsUseLightTheme }
     foreach ($shot in 'launch.png', 'after-diagnose.png') {
       $path = Join-Path $dir $shot
       if (-not (Test-Path -LiteralPath $path)) { $problems.Add("$shot was not saved"); continue }
@@ -93,7 +101,10 @@ function Invoke-ThemeGate([string]$Name, [string]$AppTheme, [string]$HighContras
   } catch {
     $problems.Add("gate error: $($_.Exception.Message)")
   } finally {
-    if ($hcChanged) { try { Restore-FoundryHighContrast -On $hcBefore -Registry $hcRegistryBefore } catch { $problems.Add("the high contrast setting could not be restored: $($_.Exception.Message)") } }
+    if ($hcChanged) {
+      try { Restore-FoundryHighContrast -On $hcBefore -Registry $hcRegistryBefore } catch { $problems.Add("the high contrast setting could not be restored: $($_.Exception.Message)") }
+      Start-Sleep -Seconds 5   # let Windows finish applying the restored theme before the next gate
+    }
     if ($themeChanged) { try { Restore-FoundryAppTheme $themeBefore } catch { $problems.Add("the app theme could not be restored: $($_.Exception.Message)") } }
   }
   $gate['problems'] = @($problems)
@@ -107,9 +118,15 @@ function Invoke-ThemeGate([string]$Name, [string]$AppTheme, [string]$HighContras
 foreach ($display in $displays) {
   $size = "$($display.Width)x$($display.Height)-100"
   Invoke-FoundryAtDisplayScale -Width $display.Width -Height $display.Height -Percent 100 -ScriptBlock {
-    foreach ($key in $modes.Keys) {
-      $mode = $modes[$key]
-      Invoke-ThemeGate "$key-$size" $mode.AppTheme $mode.HighContrast
+    Invoke-ThemeGate "dark-$size" $darkTheme $null
+  }
+}
+foreach ($display in $displays) {
+  $size = "$($display.Width)x$($display.Height)-100"
+  Invoke-FoundryAtDisplayScale -Width $display.Width -Height $display.Height -Percent 100 -ScriptBlock {
+    foreach ($key in $hcGates.Keys) {
+      $scheme = $hcGates[$key]
+      Invoke-ThemeGate "$key-$size" $null $scheme
     }
   }
 }
