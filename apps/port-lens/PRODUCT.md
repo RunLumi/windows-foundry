@@ -169,3 +169,14 @@ Findings for owner review (not changed; from the runs and the code):
 - Typing in the filter before the first snapshot replaces the launch status "Refresh to view local endpoints." with "0 of 0 endpoints ..." (from `FilterChanged` and `ApplyFilter` in the code; not run).
 
 Not verified: 150% and 200% scale (this drive runs at the runner's 96 dpi), high contrast and the dark theme, Narrator, ARM64, the installed MSIX package, and the usage switch in the flyout (this build has no telemetry values, so the drive reached the privacy link). The live 1.0.0 package and the prepared 1.0.1 (not submitted) do not contain these changes; a new package needs the owner's authorization.
+
+## Keyboard-only core task at 100% and 150% scale (2026-12-29)
+This supersedes the 150% item in the section above. `tests/ui/keyboard-only.ps1` takes `-ScalePercent` (100 to 300). At another scale it sets the display scale for the run, checks that the launch capture is drawn at 96 x scale / 100 dpi, and restores the scale afterwards. `tests/ui/dpi-scale-gates.ps1` (new) runs the drive at 100% and at 150% on a 1920 x 1080 display, as Command Doctor's gates do. The change is test-only; no app code changed.
+
+Run [52489401545](https://github.com/RunLumi/windows-foundry/actions/runs/52489401545) (`ui-capture.yml`, branch head fa67561, GitHub's Windows runner, published x64 exe): the composite passes, exits 0 in 28.3 s, and reports 0 controls without an accessible name.
+- 100% on 1920 x 1080: 96 dpi on the launch capture, 0 problems. Launch focus is on Refresh, the report requests "TCP connect 127.0.0.1 port 3901", and the filter shows 122 of 122 endpoints.
+- 150% on 1920 x 1080: 144 dpi on the launch capture, 0 problems. Launch focus is on Refresh, the report requests the same, and the filter shows 121 of 121 endpoints.
+
+The endpoint count differs by one between the two gates because each gate reads a live snapshot; the count is not a pass criterion.
+
+Not verified: 200% scale (the runner cannot set it), Narrator, the dark theme and high contrast with this drive, ARM64, and the installed MSIX package. The live 1.0.0 package and the prepared 1.0.1 (not submitted) do not contain the 2026-12-29 focus fixes; a new package needs the owner's authorization. The test scripts do not change what ships.
