@@ -336,7 +336,54 @@ function Get-FoundryFocus {
   }
 }
 
+function Get-FoundryTextElements {
+  <# The text of a window: each ControlType Text element that has a name, is on screen and lies inside the window's frame, with
+     one box per line of its text. A line's box comes from UI Automation's TextPattern, so it is as tight as the glyphs; an
+     element with no TextPattern, or no line rectangles, gives its own box (Source 'element', which can be much wider than the
+     text). Boxes are relative to the frame's top left, in the pixels of the PNG that Save-FoundryWindowImage writes, for
+     Get-FoundryTextBackground (FoundryContrast.psm1). Duplicates by name and box are dropped. #>
+  param([Parameter(Mandatory)]$App, [Parameter(Mandatory)]$Window)
+  $seen = @{}
+  $all = $App.Window.FindAll($script:Scope::Descendants, [Windows.Automation.Condition]::TrueCondition)
+  foreach ($e in $all) {
+    $c = $e.Current
+    if (-not $c.ControlType -or $c.ControlType.ProgrammaticName -ne 'ControlType.Text' -or $c.IsOffscreen) { continue }
+    $name = $c.Name.Trim()
+    if (-not $name) { continue }
+    $box = Get-FoundryElementBox $e
+    if (-not (Test-FoundryBoxInside $box $Window)) { continue }
+    $lineBoxes = @()
+    try {
+      $textPattern = $null
+      if ($e.TryGetCurrentPattern([Windows.Automation.TextPattern]::Pattern, [ref]$textPattern)) {
+        $rects = @($textPattern.DocumentRange.GetBoundingRectangles())
+        for ($i = 0; $i + 3 -lt $rects.Count; $i += 4) {
+          $line = [pscustomobject]@{
+            Left = $rects[$i]; Top = $rects[$i + 1]; Right = $rects[$i] + $rects[$i + 2]; Bottom = $rects[$i + 1] + $rects[$i + 3]
+            Empty = ($rects[$i + 2] -le 0 -or $rects[$i + 3] -le 0)
+          }
+          if (-not $line.Empty -and (Test-FoundryBoxInside $line $Window)) { $lineBoxes += $line }
+        }
+      }
+    } catch {
+      $lineBoxes = @()   # no usable text lines: the element's own box is used below
+    }
+    $source = 'line'
+    if ($lineBoxes.Count -eq 0) { $lineBoxes = @($box); $source = 'element' }
+    foreach ($b in $lineBoxes) {
+      $key = '{0}|{1}|{2}|{3}|{4}' -f $name, [math]::Round($b.Left), [math]::Round($b.Top), [math]::Round($b.Right), [math]::Round($b.Bottom)
+      if ($seen.ContainsKey($key)) { continue }
+      $seen[$key] = $true
+      [pscustomobject]@{
+        Name = $name; Source = $source
+        Left = [int][math]::Round($b.Left - $Window.Left); Top = [int][math]::Round($b.Top - $Window.Top)
+        Right = [int][math]::Round($b.Right - $Window.Left); Bottom = [int][math]::Round($b.Bottom - $Window.Top)
+      }
+    }
+  }
+}
+
 Export-ModuleMember -Function Start-FoundryApp, Stop-FoundryApp, Find-FoundryElement, Set-FoundryValue, Get-FoundryValue,
   Invoke-FoundryButton, Wait-FoundryText, Get-FoundryAccessibilityIssues, Save-FoundryWindowImage, Set-FoundryAppTheme, Restore-FoundryAppTheme,
   Assert-FoundryForeground, Send-FoundryKey, Send-FoundryText, Get-FoundryFocus, Maximize-FoundryWindow, Close-FoundryApp, Wait-FoundryEnabled,
-  Get-FoundryElementBox, Get-FoundryWindowFrame, Test-FoundryBoxInside, Get-FoundryScrollAncestor
+  Get-FoundryElementBox, Get-FoundryWindowFrame, Test-FoundryBoxInside, Get-FoundryScrollAncestor, Get-FoundryTextElements

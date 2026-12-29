@@ -238,4 +238,28 @@ So in high contrast the palette check cannot see an explicit XAML colour in this
 
 Finding for owner review (not changed): in the High Contrast Black screenshot the text labels sit on gray boxes: the title, the field labels and the Diagnosis label. The gate passes because the boxes use system colours, and it does not check which background a text sits on. Document Change Evidence has the same finding ([its PRODUCT.md](../local-ai-workbench/PRODUCT.md), 2026-12-28, finding 2), and the owner decision is the same: whether the boxes are wanted. A text-background check would catch them. Layout and colours change only after the owner decides.
 
-Not verified: 200% scale (the runner's largest mode allows 175%); Narrator; ARM64; the installed package; a standard user; the release build with its telemetry values; the text-background check above. The live Store version (1.0.0) does not include this change, and a new package needs the owner's authorization.
+Not verified: 200% scale (the runner's largest mode allows 175%); Narrator; ARM64; the installed package; a standard user; the release build with its telemetry values. The text behind the labels is measured in the next section. The live Store version (1.0.0) does not include this change, and a new package needs the owner's authorization.
+
+## Text behind each label, high contrast schemes (2026-12-29)
+Drive: [text-background.ps1](tests/ui/text-background.ps1), which runs [default-window.ps1](tests/ui/default-window.ps1) with `-ExpandReview -TextBackground` for the four Windows high contrast schemes at 1024 x 768 and 100%. The helper is `Get-FoundryTextBackground` in `tools/uitest/FoundryContrast.psm1`. For each element with text it records the element's box from UI Automation, the colour of that box's border (Surround), the smallest box around the pixels that differ from Surround (Ink: the text and any box behind it), the most common colour inside Ink (Background), the most common contrasting colour (Text), and the WCAG contrast ratio between them. The drive is report only: the layout and colour gates of `default-window.ps1` still decide pass or fail, and the helper's self-test on a synthetic image runs first.
+
+Results (GitHub's Windows runner, `ui-capture.yml`, run [52426685212](https://github.com/RunLumi/windows-foundry/actions/runs/52426685212), head 42be22d, published x64 exe with no telemetry values). The self-test and the default-window gates passed in all four schemes. At the top of the review open state (10 of 11 elements measured):
+
+| Scheme | Background behind the labels | Scheme's system Window colour | Lowest ratio (element) | Below 4.5:1 |
+| --- | --- | --- | --- | ---: |
+| High Contrast Black | #202020 | #202020 | 6.69 (Copy report, #A6A6A6) | 0 |
+| High Contrast #1 | #2D3236 | #2D3236 | 5.32 (Copy report, #A6A6A6) | 0 |
+| High Contrast White | #FFFAEF | #FFFAEF | 5.43 (Copy report, #676767) | 0 |
+| High Contrast #2 | #000000 | #000000 | 8.63 (Copy report, #A6A6A6) | 0 |
+
+The main labels measure 16.29:1 (white on #202020) in Black, 12.95:1 in #1, 10.43:1 (#3D3D3D on #FFFAEF) in White, and 21:1 in #2. The same holds with the review closed and scrolled to the bottom (`text-background.md` in the artifact has every element). The drive writes `text-background.json` and `text-background.md` into the run's `ui-capture-path-lens` artifact.
+
+Finding for owner review (not changed): in High Contrast Black and #1 the labels sit on boxes filled with the scheme's system Window colour (#202020 and #2D3236), while the page around the title and the Diagnosis box is #000000 (their Surround and Outside colours). The boxes therefore read as boxes because the page does not use the system Window colour. Contrast is not the issue: the lowest label is 5.32:1. The owner decides whether the boxes are wanted, and whether the page should use the system Window colour instead. This is the same finding as Document Change Evidence (2026-12-28, finding 2), and layout or colours change only after that decision.
+
+Limits, and what this does not show:
+- The title's element border is #000000 in every scheme, including High Contrast White where the page is #FFFAEF, so its surround is not the page there. Read its row as indicative.
+- The "User PATH" row has no measurable ink (it is 2 px tall where the scroll area clips it), so it is unmeasured.
+- UI Automation's TextPattern returned no text lines on the runner (every element used its own box), so the ink inside each element's box stands in for tight text boxes.
+- When glyphs cover half of the ink or more, the helper reads the text colour as the background. No label here reached that, and the self-test covers only the small-coverage case.
+- Only 1024 x 768 at 100%, with the review closed, open at the top and open scrolled to the bottom. Not measured: 150% and 200% scale with this helper (200% cannot be set on the runner), the dark theme, Narrator, ARM64, the installed package, a standard user.
+- The ratios are WCAG 2.x relative-luminance ratios of the colours read from the window image. This is a measurement, not a certified accessibility audit.
