@@ -255,17 +255,25 @@ Add-Type -Namespace FoundryUi -Name Keys -MemberDefinition @'
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
 [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
-[DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
+[DllImport("user32.dll", SetLastError = true)] static extern bool SetForegroundWindow(IntPtr hWnd);
 [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr hWnd);
+[DllImport("user32.dll")] static extern void SwitchToThisWindow(IntPtr hWnd, bool fAltTab);
+[DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hWnd, int index);
 [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+public static int LastActivateError;
 // Windows refuses SetForegroundWindow to a background process; sharing the foreground thread's input state for the
-// call is the usual workaround. No input is sent to the other window.
+// call is the usual workaround. When another window still holds the foreground (on windows-11-arm a WWAHost window did
+// so for a whole keyboard drive, 2026-12-30), SwitchToThisWindow, the call Alt+Tab uses, activates the window without
+// that lock. No input is sent to the other window.
 public static bool Activate(IntPtr hWnd) {
   uint ignored;
+  LastActivateError = 0;
   uint fg = GetWindowThreadProcessId(GetForegroundWindow(), out ignored), me = GetCurrentThreadId();
   bool attached = fg != 0 && fg != me && AttachThreadInput(me, fg, true);
-  try { BringWindowToTop(hWnd); return SetForegroundWindow(hWnd); }
+  try { BringWindowToTop(hWnd); if (!SetForegroundWindow(hWnd)) LastActivateError = Marshal.GetLastWin32Error(); }
   finally { if (attached) AttachThreadInput(me, fg, false); }
+  if (GetForegroundWindow() != hWnd) SwitchToThisWindow(hWnd, true);
+  return GetForegroundWindow() == hWnd;
 }
 static INPUT Key(ushort vk, ushort scan, uint flags) { var i = new INPUT { type = 1 }; i.u.ki = new KEYBDINPUT { wVk = vk, wScan = scan, dwFlags = flags }; return i; }
 public static void Press(ushort[] modifiers, ushort vk) {
@@ -289,6 +297,27 @@ $script:VirtualKeys = @{
   Home = 0x24; End = 0x23; F6 = 0x75; A = 0x41; Shift = 0x10; Ctrl = 0x11; Alt = 0x12
 }
 
+function Get-FoundryWindowDiagnosis {
+  <# One line for a failure message: the last SetForegroundWindow error and the visible top-level windows, each with its
+     process, class, title and whether it is in front or topmost. Read only; it sends no input. #>
+  $fgHwnd = [FoundryUi.Keys]::GetForegroundWindow()
+  $rows = New-Object System.Collections.Generic.List[string]
+  $windows = $script:U::RootElement.FindAll($script:Scope::Children, [Windows.Automation.Condition]::TrueCondition)
+  foreach ($w in $windows) {
+    $c = $w.Current
+    if ($c.IsOffscreen) { continue }
+    $hwnd = [IntPtr]$c.NativeWindowHandle
+    $proc = Get-Process -Id $c.ProcessId -ErrorAction SilentlyContinue
+    $procName = if ($proc) { $proc.ProcessName } else { '?' }
+    $flags = @()
+    if ($hwnd -eq $fgHwnd) { $flags += 'in front' }
+    if (([FoundryUi.Keys]::GetWindowLong($hwnd, -20) -band 0x8) -ne 0) { $flags += 'topmost' }
+    $rows.Add(("pid {0} {1} class '{2}' title '{3}' {4}" -f $c.ProcessId, $procName, $c.ClassName, $c.Name, ($flags -join ', ')).TrimEnd())
+    if ($rows.Count -ge 12) { break }
+  }
+  "last SetForegroundWindow error $([FoundryUi.Keys]::LastActivateError); visible top-level windows: " + ($rows -join ' | ')
+}
+
 function Assert-FoundryForeground {
   <# Brings the app window to the front and throws unless the foreground window belongs to the app's process. #>
   param([Parameter(Mandatory)]$App)
@@ -305,7 +334,7 @@ function Assert-FoundryForeground {
   [void][FoundryUi.Keys]::GetWindowThreadProcessId([FoundryUi.Keys]::GetForegroundWindow(), [ref]$fgPid)
   $fg = if ($fgPid) { Get-Process -Id $fgPid -ErrorAction SilentlyContinue } else { $null }
   $fgDesc = if ($fg) { "'$($fg.ProcessName)' pid $fgPid, main window title '$($fg.MainWindowTitle)'" } else { "pid $fgPid" }
-  throw "The app window is not in the foreground; refusing to send keys to another program (foreground: $fgDesc; app pid $($App.Process.Id))"
+  throw "The app window is not in the foreground; refusing to send keys to another program (foreground: $fgDesc; app pid $($App.Process.Id)). $(Get-FoundryWindowDiagnosis)"
 }
 
 function Send-FoundryKey {
