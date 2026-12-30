@@ -221,3 +221,17 @@ Status: the ARM64 keyboard drive is no longer refused by the runner. The ARM64 t
 Next: log the window in front after each key in the drive's trace, rerun `theme-gates.ps1` on the installed ARM64 package, and fix the step if the race recurs.
 
 Not verified: a full pass of the ten ARM64 gates in one run; Narrator; 200% scale; the light theme with the installed package; the Store-signed package.
+
+## Installed package on ARM64: focus recovery (2026-12-30, PR 154)
+The race in the section above (run 52657651925): on the ARM64 installed package the dark gate at 1920 x 1080 failed at keyboard-only step 8, "to Refresh again". Its trace shows that after the Filter box held the typed `PID`, one Tab left the app: a Pane with no name, in another process (`inApp` false). The drive then sent its next Tab from the press count. The stops after it were Problem type and then Address, so focus must have come back to the app on Refresh (an inference from the stops), and Refresh was never reached. The process that held focus was not recorded, so it is not established.
+
+Change (drive and shared test helper; no app code, no package):
+- `Reach-Stop` in `keyboard-only.ps1` reads the focus before every press. When another process holds it, the drive records the event (step, process, control type and name) in `focusLeftApp`, then calls `Restore-FoundryFocus` (`tools/uitest/FoundryUi.psm1`, new, additive). It brings the app back without sending a key and reads the focus again; the next key is chosen from that focus. If the app cannot get focus back, the step fails and names the process.
+- Focus-loss drill: on GitHub Actions, or with `-FocusDrill`, the drive makes the taskbar the foreground window once, with focus in the Filter box, before step 8 (`Invoke-FoundryFocusDrill`). The drill fails the drive when the taskbar does not take focus, so the recovery path runs in every CI run.
+- `Get-FoundryFocus` also returns the owning process name.
+
+Runs (`msix-package.yml`, test flavor, branch `idea-loop/2026-12-30-arm64-focus-race`, head 3c1868f, drive `theme-gates.ps1`): [52685822186](https://github.com/RunLumi/windows-foundry/actions/runs/52685822186). The package jobs and `smoke-arm64` passed (install, launch, update, uninstall). The x64 installed gates passed 10 of 10, and the ARM64 installed gates passed 10 of 10; each gate runs the keyboard-only core task. The drill took focus in all 20 keyboard runs (`explorer`: the Start button or a taskbar pane), and each time the drive brought the app back and reached Refresh. No other focus loss happened in those runs.
+
+Not established: which process takes focus in the race, and whether it recurs without the drill. A recurrence now appears in `focusLeftApp` with its process. path-lens's keyboard drive has its own copy of the old Tab loop; it is unchanged in this run.
+
+Not verified: Narrator; 200% scale; the light theme on the installed package; the Store-signed package. This is test evidence from the test package, not from a signed or Store build.
