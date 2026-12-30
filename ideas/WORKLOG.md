@@ -1146,3 +1146,18 @@ Entry format:
 - Findings for owner review: (1) the ARM64 runner image shows a first-run sign-in page ("Microsoft account"), a WWAHost process and a Search window, which take the foreground during a drive; this run handles them at drive time, but the image itself could be fixed (an infrastructure decision); (2) a Store test run whose drive list includes port-lens's `theme-gates.ps1` is not green on ARM64 until the focus race is fixed; the standalone keyboard drive is green there.
 - Owner action needed: (1) decide whether the runner image should finish first-run setup and hide the Search flyout, or keep the drive-time handling; (2) decide whether Port Doctor's next test run uses `keyboard-only.ps1` alone until the theme-gate race is fixed; (3) the Port Doctor 1.0.1 and new-package decision (prepared files expire on 2027-01-08); (4) carried forward: the boxes behind labels in High Contrast Black and #1; Document Change Evidence's default-size field split; Command Doctor's "never uploaded" wording; the ClipBox and macro-recorder wording; Invoice Inbox's certification result in Partner Center; the MSIX undo journal in `LocalCache`; the empty category folders undo leaves.
 - Next run: the ARM64 theme-gate race. Log the window in front after each key in the drive's trace (so a focus stop names its window), rerun `theme-gates.ps1` on the installed ARM64 package with `msix-package.yml` on a branch, and fix the step if it recurs (for example, re-check focus before a Tab and retry the step once when focus left the app). If the owner prefers, take Document Change Evidence's text-background helper (rank 2) instead.
+
+## 2026-12-30 12:12 (local) — improvement — IN PROGRESS
+- Overlap guard: `gh pr list --state open` returned no open PR; the newest entry on origin/main was DONE (2026-12-30 08:12). Checked origin/main over HTTPS with `ls-remote` (e0a1e17; the `origin` remote still uses SSH and fails from this account). Worked in worktree `.claude/wt1230fr`, branch `idea-loop/2026-12-30-arm64-focus-race`, from origin/main e0a1e17. The main checkout (branch `site/i18n-batch1`) was not touched.
+- Plan: the ARM64 focus race in Port Doctor's theme gates (the 08:12 next step): run 52657651925 failed the dark gate at 1920 x 1080 after focus left the app between two Tabs. The fix belongs in shared UI tooling that every installed ARM64 keyboard drive uses (platform work ahead of per-app work, product-selection.md). Extension of existing work; no registry record.
+- Ideas considered:
+  - ARM64 focus race (the 08:12 next step): taken.
+  - Document Change Evidence text-background helper (rank 2): not taken this run; the next candidate after this one.
+  - Invoice Inbox (rank 1) and Command Doctor (rank 3): no unattended item left (00:12 entry). Not taken.
+  - OFL-08 Table Cleaner (rank 18) and OFL-11 offline budget (rank 19): not taken; no new evidence.
+- MAU reasoning: none. Platform test evidence for the installed ARM64 package, not demand evidence. Hypothesis.
+- Work: in progress.
+- PR: opened by this run (branch `idea-loop/2026-12-30-arm64-focus-race`); merge state will be recorded at the end.
+- Store: `port-lens` (Port Doctor) is Live per the tracker (Store ID `9P8Z1JP7G4X2`, 1.0.0). Nothing is built or submitted by this run.
+- Owner action needed: unchanged from the 08:12 entry.
+- Next run: to be replaced at the end of this run.
