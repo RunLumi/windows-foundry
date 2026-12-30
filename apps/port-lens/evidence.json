@@ -43,6 +43,14 @@
       "date": "2026-12-30",
       "source": "PRODUCT.md#installed-package-dark-theme-and-high-contrast-2026-12-30",
       "public": false
+    },
+    {
+      "id": "arm64-focus-recovery",
+      "result": "The ten dark and high contrast keyboard gates pass on the installed x64 and ARM64 test packages (run 52685822186). A focus-loss drill is recovered in all 20 keyboard runs.",
+      "caveat": "Test package signed by the test certificate on GitHub's Windows runner, not the Store package. The process that took focus in the earlier ARM64 failure (run 52657651925) is not established. The drill is a test step, not app behavior.",
+      "date": "2026-12-30",
+      "source": "PRODUCT.md#installed-package-on-arm64-focus-recovery-2026-12-30-pr-154",
+      "public": false
     }
   ]
 }

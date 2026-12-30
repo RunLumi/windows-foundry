@@ -19,7 +19,9 @@ Shared PowerShell for driving Windows Foundry apps through UI Automation. Use it
 | `Close-FoundryApp $app` | Close the window as a user does (`CloseMainWindow`) and wait for the process to exit; throws if it stays open |
 | `Wait-FoundryEnabled $app <AutomationId>` | Wait until a control is enabled (a command that a batch disables while it runs) |
 | `Send-FoundryKey $app Tab [-Shift] [-Ctrl] [-Alt]` / `Send-FoundryText $app <text>` | Real key presses (SendInput) for keyboard-only drives; refuses unless the app's window is in the foreground; before it refuses, it tries activation, and on GitHub Actions also closes a first-run sign-in page and stops a WWAHost process that holds the foreground, then clicks the app's own caption (only on that window). The failure names the window in front |
-| `Get-FoundryFocus $app` | The focused element (id, name, type, rectangle) and whether focus is still inside the app |
+| `Get-FoundryFocus $app` | The focused element (id, name, type, rectangle, owning process name) and whether focus is still inside the app |
+| `Restore-FoundryFocus $app` | After another process took focus: brings the app back without sending a key and returns the focus read again. Use it before choosing the next key, not a count of Tab presses (port-lens `keyboard-only.ps1`, 2026-12-30) |
+| `Invoke-FoundryFocusDrill $app` | Test only: makes the taskbar the foreground window and reports whether focus left the app, so a drive can check `Restore-FoundryFocus` |
 | `Get-FoundryElementBox $element` | An element's bounding rectangle in physical pixels (`Left`, `Top`, `Right`, `Bottom`, `Empty`) |
 | `Get-FoundryWindowFrame $app` | The visible window's DWM frame in the same form, without the invisible resize border |
 | `Test-FoundryBoxInside $box $container` | True when a box lies fully inside a container, with a 2 px tolerance; an empty box is never inside |
