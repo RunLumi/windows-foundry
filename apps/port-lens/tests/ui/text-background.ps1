@@ -22,11 +22,13 @@ state has no element with text. A low ratio or a box behind text is a finding fo
 The drive changes the high contrast setting and the display mode, and restores both. Nothing here changes the app. Both
 settings are per user, so the script refuses to run outside GitHub Actions unless -AllowSystemChanges is given.
 ui-capture.yml runs it with -Exe (the drive input is apps/port-lens/tests/ui/text-background.ps1).
+With -AppUserModelId (<PackageFamilyName>!App of an installed MSIX package) the same gates run against the installed app. tools/msix-smoke.ps1 -Drive passes it, and msix-package.yml runs this drive on the installed x64 and ARM64 test packages (its drive input).
 
-Usage: pwsh -File text-background.ps1 -Exe <PortLens.App.exe> [-Out <folder>] [-AllowSystemChanges] [-SelfTestOnly]
+Usage: pwsh -File text-background.ps1 -Exe <PortLens.App.exe> [-AppUserModelId <PackageFamilyName>!App] [-Out <folder>] [-AllowSystemChanges] [-SelfTestOnly]
 #>
 param(
   [Parameter(Mandatory)][string]$Exe,
+  [string]$AppUserModelId = '',
   [string]$Out = $(if ($env:GITHUB_WORKSPACE) { Join-Path $env:GITHUB_WORKSPACE 'ui-capture\port-lens\text-background' } else { Join-Path ([IO.Path]::GetTempPath()) 'port-doctor-text-background' }),
   [switch]$AllowSystemChanges,
   [switch]$SelfTestOnly
@@ -40,7 +42,7 @@ Import-Module (Join-Path $repo 'tools\uitest\FoundryDisplay.psm1') -Force
 Import-Module (Join-Path $repo 'tools\uitest\FoundryContrast.psm1') -Force
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $failed = [Collections.Generic.List[string]]::new()
-$report = [ordered]@{ gates = [ordered]@{} }
+$report = [ordered]@{ appUserModelId = $AppUserModelId; gates = [ordered]@{} }
 # The Windows high contrast schemes by the name Windows shows, and their theme files (in %WINDIR%\Resources\Ease of Access Themes).
 $themeFiles = @{ 'High Contrast Black' = 'hcblack.theme'; 'High Contrast White' = 'hcwhite.theme'; 'High Contrast #1' = 'hc1.theme'; 'High Contrast #2' = 'hc2.theme' }
 $folderNames = @{ 'High Contrast Black' = 'black'; 'High Contrast White' = 'white'; 'High Contrast #1' = '1'; 'High Contrast #2' = '2' }
@@ -101,7 +103,7 @@ function Invoke-TextGate([string]$SchemeName, $Display) {
     $schemeResult = Set-FoundryHighContrastScheme -Scheme $SchemeName -ThemeFile $themeFiles[$SchemeName]
     $gate['schemeApplied'] = [bool]$schemeResult.Applied
     if (-not $schemeResult.Applied) { $problems.Add(('{0}: the scheme did not apply; its window and window text are #{1:X6} and #{2:X6}, and its theme file lists #{3:X6} and #{4:X6}' -f $SchemeName, $schemeResult.Window, $schemeResult.WindowText, $schemeResult.ExpectedWindow, $schemeResult.ExpectedWindowText)) }
-    $app = Start-FoundryApp -Exe $Exe
+    $app = Start-FoundryApp -Exe $Exe -AppUserModelId $AppUserModelId
     Maximize-FoundryWindow -App $app
     Assert-FoundryForeground -App $app
     Start-Sleep -Milliseconds 800   # the first layout pass

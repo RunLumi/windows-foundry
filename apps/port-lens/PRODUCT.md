@@ -249,3 +249,14 @@ Result (report only):
 - Not measured: the title "Port Doctor" in High Contrast #2 at 150%, in all three states. The helper reads its white glyph strokes (1,441 px) as a region behind the text, so its Text and Ratio are empty. The image shows white on black; that is a visual observation, not a measured ratio. The helper's region test cannot separate large glyphs from a box.
 
 Caveats: GitHub's Windows runner only, with the displays and the scale set by the drive. Not covered by this drive: the installed package, ARM64, Narrator, 200% scale and the light theme. Not verified: the live 1.0.0 package and the Store-signed package.
+
+## Text behind each label on the installed test packages (2026-12-31)
+Drive: `apps/port-lens/tests/ui/text-background.ps1`, with the same gates and report as the section above. It now takes `-AppUserModelId` as `theme-gates.ps1` does, so `tools/msix-smoke.ps1 -Drive` runs it against the installed test package (`msix-package.yml` with `drive=apps/port-lens/tests/ui/text-background.ps1`). Without the argument it still launches `-Exe`, which is how `ui-capture.yml` runs it.
+
+Runs, head `430c399` (test flavor; the packages are signed by the test certificate):
+- [52841723811](https://github.com/RunLumi/windows-foundry/actions/runs/52841723811), `msix-package.yml`. Installed x64 package (job `package (win-x64)`): the drive exited 0 and all eight gates passed, with 0 problems and three states each; the smoke test passed the signature, install, launch, in-place update 1.0.0.0 to 1.0.1.0, launch and uninstall. Installed ARM64 package (job `smoke-arm64`): the same eight gates and the same smoke steps passed. The x64 job's WACK result was PASS overall, with one optional test failing ("Blocked executables"); not analysed.
+- [52841730338](https://github.com/RunLumi/windows-foundry/actions/runs/52841730338), `ui-capture.yml`, published exe with `-Exe` only: the drive exited 0 in 133.2 s and all eight gates passed.
+
+Result (report only), the same in all three runs: every measured label is at least 5.27:1 against the colour behind it, and none is below 4.5:1. The lowest is High Contrast White at 100%, "Loopback or wildcard address" (5.27:1). The title "Port Doctor" in High Contrast #2 at 150% is not measured in any state (its large white strokes read as a region), as in the section above. The installed runs' drive output is not kept as an artifact, so their numbers come from the summary table in the job logs of run 52841723811. The ui-capture artifact `ui-capture-port-lens` keeps the published run's `text-background.md`.
+
+Caveats: test-signed packages on GitHub's Windows runner, not the Store package. The live 1.0.0 package does not contain this test. Report only: whether the boxes behind the labels are wanted is still the owner's decision. Not covered: Narrator, 200% scale, the light theme and a measurement of the large title.
