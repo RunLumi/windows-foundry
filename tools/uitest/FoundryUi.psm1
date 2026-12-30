@@ -263,6 +263,20 @@ Add-Type -Namespace FoundryUi -Name Keys -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder className, int maxCount);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder text, int maxCount);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+[StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+[DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT point);
+[DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+// A real click on the app's own caption makes its window the foreground window, even when the foreground lock would refuse
+// SetForegroundWindow. The click is sent only when the window under the point is the app's top-level window (GA_ROOT = 2).
+public static bool ClickCaption(IntPtr hWnd, int x, int y) {
+  IntPtr hit = WindowFromPoint(new POINT { X = x, Y = y });
+  if (hit == IntPtr.Zero || GetAncestor(hit, 2) != hWnd) return false;
+  SetCursorPos(x, y);
+  Send(new[] { Mouse(0x0002), Mouse(0x0004) });   // MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP at the cursor position
+  return true;
+}
+static INPUT Mouse(uint flags) { var i = new INPUT { type = 0 }; i.u.mi = new MOUSEINPUT { dwFlags = flags }; return i; }
 [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
 public static int LastActivateError;
 // Windows refuses SetForegroundWindow to a background process; sharing the foreground thread's input state for the
@@ -343,6 +357,19 @@ function Stop-FoundryForegroundBlocker {
   return $true
 }
 
+function Invoke-FoundryCaptionClick {
+  <# Clicks the empty caption of the app's own window, which makes it the foreground window. Keys.ClickCaption sends the click
+     only when the window under that point is the app's, so no other program receives input. Returns $true when it clicked. #>
+  param([Parameter(Mandatory)]$App, [IntPtr]$Hwnd)
+  $r = $App.Window.Current.BoundingRectangle
+  if ($r.IsEmpty) { return $false }
+  $x = [int]($r.X + $r.Width / 2)
+  $y = [int]($r.Y + 16)
+  if (-not [FoundryUi.Keys]::ClickCaption($Hwnd, $x, $y)) { return $false }
+  $script:Cleared.Add("clicked the app's caption at $x,$y")
+  return $true
+}
+
 function Test-FoundryInFront {
   <# Activates the window up to 20 times, 100 ms apart, and reports whether the app's process holds the foreground. #>
   param([Parameter(Mandatory)]$App, [IntPtr]$Hwnd)
@@ -383,6 +410,7 @@ function Assert-FoundryForeground {
   # GitHub's ARM64 runner: a first-run sign-in page, then the WWAHost process behind it, can keep the foreground. Clear each, then try again.
   if ((Close-FoundryFirstRunWindow) -gt 0) { if (Test-FoundryInFront $App $hwnd) { return } }
   if (Stop-FoundryForegroundBlocker) { if (Test-FoundryInFront $App $hwnd) { return } }
+  if (Invoke-FoundryCaptionClick $App $hwnd) { if (Test-FoundryInFront $App $hwnd) { return } }
   $actions = if ($script:Cleared.Count) { $script:Cleared -join '; ' } else { 'none' }
   # Name the window that holds the foreground, so a failure says what is in front of the app (for example a system dialog).
   $fgPid = [uint32]0
