@@ -32,13 +32,13 @@ $Exe = (Resolve-Path $Exe).Path
 $failed = [Collections.Generic.List[string]]::new()
 
 # 1. The helper on a synthetic image: Test-FoundryTextBackgroundSelfTest (tools/uitest/FoundryContrast.psm1) on a black page with
-#    a gray box and three element boxes: one on the box, one on the page, and one on the box with its lower two rows on the page.
-#    Expected: gray behind white at 3.95:1, black behind white at 21:1, and gray behind white at 3.95:1 with the page kept out.
+#    a gray box and three element boxes: one on the box, one on the page, and one on the box with its lower two rows on the page
+#    (a region, not measured). Expected: gray behind white at 3.95:1, black behind white at 21:1, and the region reported.
 #    A wrong helper fails the run.
 $selfTest = Test-FoundryTextBackgroundSelfTest -Path (Join-Path $Out 'self-test.png')
 if ($selfTest.Problems.Count) { throw "Text-background self-test failed: $($selfTest.Problems -join '; ')" }
 $rows = $selfTest.Rows
-Write-Host "Self-test passed: the helper gives $($rows[0].Background) behind $($rows[0].Text) at $($rows[0].Ratio):1 on the box, $($rows[1].Background) behind $($rows[1].Text) at $($rows[1].Ratio):1 on the page, and $($rows[2].Background) behind $($rows[2].Text) at $($rows[2].Ratio):1 with the page kept out."
+Write-Host "Self-test passed: the helper gives $($rows[0].Background) behind $($rows[0].Text) at $($rows[0].Ratio):1 on the box, $($rows[1].Background) behind $($rows[1].Text) at $($rows[1].Ratio):1 on the page, and reports a $($rows[2].Region) region ($($rows[2].RegionPixels) px) in the third element, which is not measured."
 if ($SelfTestOnly) { Write-Host 'PASS: self-test only (no app, no display or high contrast change).'; exit 0 }
 
 # 2. The four Windows high contrast schemes, at 1024 x 768 and 100%, with the PATH review open (default-window.ps1 checks the
