@@ -75,6 +75,14 @@
       "date": "2026-12-29",
       "source": "PRODUCT.md#text-behind-each-label-high-contrast-schemes-2026-12-29",
       "public": false
+    },
+    {
+      "id": "text-behind-labels-region-rule",
+      "result": "With the region rule, no element of the window has a region. The main labels measure 16.29:1 (High Contrast Black), 12.95:1 (#1), 10.43:1 (White) and 21:1 (#2); the lowest measured label is 5.32:1 (gray text, #1), as on 2026-12-29 (run 52721258161, 2026-12-30).",
+      "caveat": "GitHub's Windows runner only, with a build that has no telemetry values; 1024 x 768 at 100%, report only; the User PATH row is unmeasured (its box is clipped). Not measured: 150% and 200% scale with this helper, the dark theme, Narrator, ARM64, the installed package.",
+      "date": "2026-12-30",
+      "source": "PRODUCT.md#text-behind-each-label-page-regions-checked-2026-12-30",
+      "public": false
     }
   ]
 }

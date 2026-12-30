@@ -146,7 +146,7 @@ The drive types only into Previous version. An earlier draft also typed into New
 
 In the three schemes with a box, six of the seven elements (the title, Previous version, New version, Compare clauses, Results and the status line) sit on that colour and measure the ratio above. The lowest of these clean measures is 10.43:1.
 
-**The description row is not a measurement.** Its element box (840 x 38 px) includes the black page between and beside its two text lines. The helper takes the most common colour that contrasts with the box colour as the text, so it read the page as text: 1.29:1 in High Contrast Black and 1.62:1 in #1 (black "text"), and 20.17:1 in White (black "text"). The pixels show the real text: in High Contrast Black the description's box holds 21,626 pixels of #202020, 4,568 of #000000 (the page) and 907 of #FFFFFF, and the capture shows white text on the gray boxes, readable. The three rows are not quoted. On the same box and text colours as the labels the description would measure 16.29:1 (Black) and 12.95:1 (#1); in White its text is probably the labels' #3D3D3D, so 10.43:1. Neither value is measured as such.
+**The description row is not a measurement.** Its element box (840 x 38 px) includes the black page between and beside its two text lines. The helper takes the most common colour that contrasts with the box colour as the text, so it read the page as text: 1.29:1 in High Contrast Black and 1.62:1 in #1 (black "text"), and 20.17:1 in White (black "text"). The pixels show the real text: in High Contrast Black the description's box holds 21,626 pixels of #202020, 4,568 of #000000 (the page) and 907 of #FFFFFF, and the capture shows white text on the gray boxes, readable. The three rows are not quoted. On the same box and text colours as the labels the description would measure 16.29:1 (Black) and 12.95:1 (#1); in White its text is probably the labels' #3D3D3D, so 10.43:1. Neither value is measured as such. **Corrected 2026-12-30:** the helper now reports this black area as a region and does not measure the row (see the 2026-12-30 section).
 
 **Source of the boxes.** The app's XAML and code set no background or brush on these elements (searched 2026-12-29: `MainWindow.xaml` sets none, `App.xaml` holds only the WinUI controls resources, and no file in the app's folder sets `Background` or `Brush`). The boxes are therefore drawn by WinUI's default styles or the framework in high contrast. Which one was not identified.
 
@@ -154,6 +154,25 @@ In the three schemes with a box, six of the seven elements (the title, Previous 
 
 **Owner decision, not made here:** whether the boxes behind the text in High Contrast Black, #1 and White are wanted (one decision for this app and Command Doctor). Legibility is not the question: the clean measures are 10.43:1 or better.
 
-**Next step, not done:** change the helper so the text colour is chosen among pixels that are not the page colour (or use text-line boxes), with a self-test case for a page inside a box. Then re-measure this app and Command Doctor before quoting new numbers. The helper is shared, so this is a separate change.
+**Done 2026-12-30** (see the next section): the helper reports a page region instead of choosing text in it, and an element with a region is not measured.
 
-Evidence: one non-public entry in `evidence.json` (2026-12-29).
+Evidence: non-public entries in `evidence.json` (2026-12-29 and 2026-12-30).
+
+## Text behind the labels, page region not measured (2026-12-30)
+The shared helper (`tools/uitest/FoundryContrast.psm1`, `Get-FoundryTextBackground`) now reports a `Region` where an element's box holds a large area of one colour that glyphs do not make, such as the black page gap in the description row. An element with a region is not measured: `Text` and `Ratio` are null, and `RegionPixels` counts the area. The self-test has a third element with a black region on gray, which the helper must report and not measure. The previous helper reads that element as black text at 5.32:1 on the same image.
+
+What was wrong: the 2026-12-29 description row was read as black text (1.29:1, 1.62:1 and 20.17:1). A first fix, which took the system Window colour as the page, was wrong and is not quoted: in High Contrast Black the Window colour is the gray label box (#202020, `hcblack.theme`), so the boxes were excluded and the title read 1.33:1 (run [52720070790](https://github.com/RunLumi/windows-foundry/actions/runs/52720070790), a failed check).
+
+**Verified** on GitHub's Windows runner (`ui-capture.yml`, drive `apps/local-ai-workbench/tests/ui/text-background.ps1`, head b68aeba): run [52721244194](https://github.com/RunLumi/windows-foundry/actions/runs/52721244194) passed with exit 0: the self-test, the `themes.ps1` gates in all six modes, and a measurement in each high contrast scheme.
+
+| Scheme | Label box | Labels (Previous version, New version, Compare clauses, Results, status line) | Title | Description row |
+| --- | --- | --- | --- | --- |
+| High Contrast Black | #202020 | #FFFFFF, 16.29:1 | 16.29:1 | not measured (black region, 4,568 px) |
+| High Contrast #1 | #2D3236 | #FFFFFF, 12.95:1 | 12.95:1 | not measured (black region) |
+| High Contrast White | #FFFAEF | #3D3D3D, 10.43:1 | 10.43:1 | not measured (black region) |
+| High Contrast #2 | none (page #000000) | #FFFFFF, 21:1 | 21:1 | #FFFFFF on #000000, 21:1 (no region) |
+
+The labels and the title sit on the scheme's own box colour, so the lowest measured ratio is 10.43:1 (High Contrast White). The description row's box holds a black region in the three schemes with a box, so its text is not measured there; in High Contrast #2, with no box, it measures 21:1. The 2026-12-29 numbers for the labels stand. The description row's 2026-12-29 numbers were wrong and are withdrawn.
+
+Limits: a region is a colour, other than the background, whose pixels lie mostly in blobs (4-connected runs of one colour) of at least 2% of the ink box and at least 100 pixels. A region made of glyph-sized pieces is not detected. Light and Dark text, 200% scale, Narrator, ARM64 and the installed package are not measured here. The boxes behind the text in High Contrast Black, #1 and White remain the owner's decision (the same question as Command Doctor's): legibility is not the question, the lowest measured ratio being 10.43:1.
+

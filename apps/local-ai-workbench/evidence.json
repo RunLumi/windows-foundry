@@ -83,6 +83,14 @@
       "date": "2026-12-29",
       "source": "PRODUCT.md#text-behind-the-labels-in-the-high-contrast-schemes-2026-12-29",
       "public": false
+    },
+    {
+      "id": "high-contrast-text-region-not-measured",
+      "result": "With the region rule, the labels and the title measure 16.29:1 (High Contrast Black), 12.95:1 (#1), 10.43:1 (White) and 21:1 (#2). The description row has a black region of 4,568 px inside its box in the three schemes with a box, so its text is not measured there; in #2 it measures 21:1 (run 52721244194, 2026-12-30).",
+      "caveat": "One GitHub Windows runner, x64, one line typed into Previous version; element boxes from UI Automation (no text-line boxes); report only, not a gate; a region made of glyph-sized pieces would not be detected; Light and Dark text not measured; Narrator, 200% scale, ARM64 and the installed package not verified. The 2026-12-29 description-row numbers are withdrawn.",
+      "date": "2026-12-30",
+      "source": "PRODUCT.md#text-behind-the-labels-page-region-not-measured-2026-12-30",
+      "public": false
     }
   ]
 }
