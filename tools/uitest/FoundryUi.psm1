@@ -260,6 +260,9 @@ Add-Type -Namespace FoundryUi -Name Keys -MemberDefinition @'
 [DllImport("user32.dll")] static extern void SwitchToThisWindow(IntPtr hWnd, bool fAltTab);
 [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hWnd, int index);
 [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder className, int maxCount);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder text, int maxCount);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
 [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
 public static int LastActivateError;
 // Windows refuses SetForegroundWindow to a background process; sharing the foreground thread's input state for the
@@ -316,7 +319,28 @@ function Get-FoundryWindowDiagnosis {
     $rows.Add(("pid {0} {1} class '{2}' title '{3}' {4}" -f $c.ProcessId, $procName, $c.ClassName, $c.Name, ($flags -join ', ')).TrimEnd())
     if ($rows.Count -ge 12) { break }
   }
-  "last SetForegroundWindow error $([FoundryUi.Keys]::LastActivateError); visible top-level windows: " + ($rows -join ' | ')
+  $fgText = New-Object System.Text.StringBuilder 512; [void][FoundryUi.Keys]::GetWindowText($fgHwnd, $fgText, 512)
+  $fgClass = New-Object System.Text.StringBuilder 256; [void][FoundryUi.Keys]::GetClassName($fgHwnd, $fgClass, 256)
+  "last SetForegroundWindow error $([FoundryUi.Keys]::LastActivateError); foreground window class '$fgClass' title '$fgText' visible $([FoundryUi.Keys]::IsWindowVisible($fgHwnd)); visible top-level windows: " + ($rows -join ' | ')
+}
+
+# What this module closed or stopped on the way to the foreground, for a failure message.
+$script:Cleared = New-Object System.Collections.Generic.List[string]
+
+function Stop-FoundryForegroundBlocker {
+  <# GitHub's windows-11-arm runner: after its sign-in page closed, a WWAHost process (the Web Account Manager host) kept the
+     foreground with no top-level window to close (msix-package runs 52653466175 and 52654505667). Only on GitHub Actions, and
+     only when the foreground process is named WWAHost, this stops that process. Returns $true when it stopped one. #>
+  if (-not $env:GITHUB_ACTIONS) { return $false }
+  $fgPid = [uint32]0
+  [void][FoundryUi.Keys]::GetWindowThreadProcessId([FoundryUi.Keys]::GetForegroundWindow(), [ref]$fgPid)
+  if (-not $fgPid) { return $false }
+  $proc = Get-Process -Id $fgPid -ErrorAction SilentlyContinue
+  if (-not $proc -or $proc.ProcessName -ne 'WWAHost') { return $false }
+  Stop-Process -Id $fgPid -Force -ErrorAction SilentlyContinue
+  $script:Cleared.Add("stopped WWAHost pid $fgPid")
+  Start-Sleep -Seconds 2
+  return $true
 }
 
 function Test-FoundryInFront {
@@ -346,7 +370,7 @@ function Close-FoundryFirstRunWindow {
     [void][FoundryUi.Keys]::PostMessage([IntPtr]$c.NativeWindowHandle, [uint32]0x10, [IntPtr]::Zero, [IntPtr]::Zero)
     $asked++
   }
-  if ($asked) { Start-Sleep -Seconds 3 }
+  if ($asked) { $script:Cleared.Add("asked $asked first-run window(s) to close"); Start-Sleep -Seconds 3 }
   return $asked
 }
 
@@ -356,13 +380,16 @@ function Assert-FoundryForeground {
   $hwnd = [IntPtr]$App.Window.Current.NativeWindowHandle
   if (Test-FoundryInFront $App $hwnd) { return }
   # A first-run sign-in page on the ARM64 runner can hold the foreground: close it, then try once more.
-  if ((Close-FoundryFirstRunWindow) -gt 0 -and (Test-FoundryInFront $App $hwnd)) { return }
+  # GitHub's ARM64 runner: a first-run sign-in page, then the WWAHost process behind it, can keep the foreground. Clear each, then try again.
+  if ((Close-FoundryFirstRunWindow) -gt 0) { if (Test-FoundryInFront $App $hwnd) { return } }
+  if (Stop-FoundryForegroundBlocker) { if (Test-FoundryInFront $App $hwnd) { return } }
+  $actions = if ($script:Cleared.Count) { $script:Cleared -join '; ' } else { 'none' }
   # Name the window that holds the foreground, so a failure says what is in front of the app (for example a system dialog).
   $fgPid = [uint32]0
   [void][FoundryUi.Keys]::GetWindowThreadProcessId([FoundryUi.Keys]::GetForegroundWindow(), [ref]$fgPid)
   $fg = if ($fgPid) { Get-Process -Id $fgPid -ErrorAction SilentlyContinue } else { $null }
   $fgDesc = if ($fg) { "'$($fg.ProcessName)' pid $fgPid, main window title '$($fg.MainWindowTitle)'" } else { "pid $fgPid" }
-  throw "The app window is not in the foreground; refusing to send keys to another program (foreground: $fgDesc; app pid $($App.Process.Id)). $(Get-FoundryWindowDiagnosis)"
+  throw "The app window is not in the foreground; refusing to send keys to another program (foreground: $fgDesc; app pid $($App.Process.Id)). $(Get-FoundryWindowDiagnosis); actions tried: $actions"
 }
 
 function Send-FoundryKey {
