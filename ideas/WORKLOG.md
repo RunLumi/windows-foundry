@@ -1163,3 +1163,18 @@ Entry format:
 - Findings for owner review: (1) the process behind the one natural focus loss is unknown; a recurrence now shows it in `focusLeftApp`; (2) path-lens's keyboard drive (`apps/path-lens/tests/ui/keyboard-only.ps1`) has the same Tab loop and does not use `Restore-FoundryFocus` yet; (3) the drill makes the taskbar the foreground once in every GitHub keyboard run; it is a test step, not app behavior.
 - Owner action needed: (1) the Port Doctor 1.0.1 and new-package decision (the prepared files expire on 2027-01-08; these test changes need no package); (2) carried forward: the boxes behind labels in High Contrast Black and #1; Document Change Evidence's default-size field split; Command Doctor's "never uploaded" wording; the ClipBox and macro-recorder wording; Invoice Inbox's certification result in Partner Center; the MSIX undo journal in `LocalCache`; the empty category folders undo leaves; (3) optional: switch the main checkout's `origin` to HTTPS.
 - Next run: Document Change Evidence's text-background helper (rank 2; the 00:12 design: text colour from pixels that are not the page colour, with a self-test for a page inside a box), unless the owner has decided the boxes first. After that, path-lens's keyboard drive moves onto `Restore-FoundryFocus`, with the same installed ARM64 gate.
+
+## 2026-12-30 16:13 (local) — improvement — IN PROGRESS
+- Overlap guard: `gh pr list --state open` returned no open PR; the newest entry on origin/main was DONE (2026-12-30 12:12). No entry was IN PROGRESS. Fetched origin over HTTPS (origin/main 9e61493; the `origin` remote still uses SSH and fails from this account). Worked in worktree `.claude/wt1230g`, branch `idea-loop/2026-12-30-text-background-ink`, from origin/main 9e61493. The main checkout (branch `site/i18n-batch1`, with another session's uncommitted work) was not touched.
+- Plan: Document Change Evidence (`local-ai-workbench`, rank 2): the shared text-background helper read the page as text in the description row (black "text" at 1.29:1 in High Contrast Black; the 12:12 entry's next step). Make page pixels neither ink nor text (`-PageColour`, the system window colour in high contrast), add a self-test case with a page inside a box, and re-measure Document Change Evidence and Command Doctor (`path-lens`) on GitHub's runner before quoting new numbers. Rank order (product-selection.md).
+- Ideas considered:
+  - Document Change Evidence text-background helper (rank 2; the 12:12 next step): taken. A fix to a shared helper that two apps use; extension of existing work, no registry record.
+  - Invoice Inbox (`file-organizer`, rank 1): no unattended item (00:12 entry, unchanged). Not taken.
+  - path-lens keyboard drive on `Restore-FoundryFocus` (the 12:12 next step after this one): not taken this run.
+  - OFL-08 Table Cleaner (rank 18) and OFL-11 offline budget (rank 19): not taken; no new evidence, no new idea logged.
+- MAU reasoning: unchanged (docs/products/briefs/14-local-ai-workbench.md). A correction to contrast measurements of two live apps, not demand evidence. Hypothesis.
+- Work: in progress.
+- PR: the PR that adds this entry (branch `idea-loop/2026-12-30-text-background-ink`) — to be merged by this run once `Foundry required` is green; if this line is on main, the merge happened.
+- Store: `local-ai-workbench` and `path-lens` are Live per the tracker (since 2026-12-24, version 1.0.0). No package is planned and nothing will be submitted. Partner Center was not checked.
+- Owner action needed: carried forward from the 12:12 entry.
+- Next run: finish this item; then path-lens's keyboard drive on `Restore-FoundryFocus`.
