@@ -229,7 +229,8 @@ function Measure-TextBackground([string]$Label, $Shot, $App) {
   if (-not $TextBackground) { return }
   $frame = Get-FoundryWindowFrame -App $App
   $texts = @(Get-FoundryTextElements -App $App -Window $frame)
-  $measures[$Label] = @(Get-FoundryTextBackground -Path $Shot.Path -Width $Shot.Width -Height $Shot.Height -Texts $texts)
+  $pageColour = if (Get-FoundryHighContrast) { Get-FoundrySysColor -Index 5 } else { -1 }
+  $measures[$Label] = @(Get-FoundryTextBackground -Path $Shot.Path -Width $Shot.Width -Height $Shot.Height -Texts $texts -PageColour $pageColour)
 }
 
 $app = $null

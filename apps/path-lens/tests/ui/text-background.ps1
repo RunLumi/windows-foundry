@@ -31,41 +31,14 @@ New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Exe = (Resolve-Path $Exe).Path
 $failed = [Collections.Generic.List[string]]::new()
 
-# 1. The helper on a synthetic image: a black window, a gray box (10..110 x 10..60), and two element boxes (30..89 x 30..39 on the
-#    box, 30..89 x 80..89 on the window). Each holds two white 40 x 1 strokes, at rows 33 and 37 and at rows 83 and 87. Expected:
-#    the first has gray #808080 behind white text at 3.95:1; the second has black behind white text at 21:1. Both have 80 text pixels.
-Add-Type -AssemblyName System.Drawing
-$png = Join-Path $Out 'self-test.png'
-$bmp = [Drawing.Bitmap]::new(200, 100, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
-$g = [Drawing.Graphics]::FromImage($bmp)
-try {
-  $g.Clear([Drawing.Color]::Black)
-  $gray = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(128, 128, 128))
-  $white = [Drawing.SolidBrush]::new([Drawing.Color]::White)
-  $g.FillRectangle($gray, 10, 10, 100, 50)
-  $g.FillRectangle($white, 40, 33, 40, 1)
-  $g.FillRectangle($white, 40, 37, 40, 1)
-  $g.FillRectangle($white, 40, 83, 40, 1)
-  $g.FillRectangle($white, 40, 87, 40, 1)
-  $bmp.Save($png, [Drawing.Imaging.ImageFormat]::Png)
-} finally { $g.Dispose(); $bmp.Dispose() }
-$rows = @(Get-FoundryTextBackground -Path $png -Width 200 -Height 100 -Texts @(
-  [pscustomobject]@{ Name = 'on box'; Left = 30; Top = 30; Right = 90; Bottom = 40 }
-  [pscustomobject]@{ Name = 'on window'; Left = 30; Top = 80; Right = 90; Bottom = 90 }
-))
-$expect = @(
-  @{ Surround = '#808080'; Background = '#808080'; Text = '#FFFFFF'; Ratio = 3.95; TextPixels = 80 }
-  @{ Surround = '#000000'; Background = '#000000'; Text = '#FFFFFF'; Ratio = 21; TextPixels = 80 }
-)
-$selfProblems = [Collections.Generic.List[string]]::new()
-if ($rows.Count -ne $expect.Count) { $selfProblems.Add("expected $($expect.Count) rows, got $($rows.Count)") }
-for ($i = 0; $i -lt [math]::Min($rows.Count, $expect.Count); $i++) {
-  foreach ($key in 'Surround', 'Background', 'Text', 'Ratio', 'TextPixels') {
-    if ($rows[$i].$key -ne $expect[$i][$key]) { $selfProblems.Add("'$($rows[$i].Name)': $key is $($rows[$i].$key), expected $($expect[$i][$key])") }
-  }
-}
-if ($selfProblems.Count) { throw "Text-background self-test failed: $($selfProblems -join '; ')" }
-Write-Host "Self-test passed: the helper gives $($rows[0].Background) behind $($rows[0].Text) at $($rows[0].Ratio):1 on the box, and $($rows[1].Background) behind $($rows[1].Text) at $($rows[1].Ratio):1 on the window."
+# 1. The helper on a synthetic image: Test-FoundryTextBackgroundSelfTest (tools/uitest/FoundryContrast.psm1) on a black page with
+#    a gray box and three element boxes: one on the box, one on the page, and one on the box with its lower two rows on the page.
+#    Expected: gray behind white at 3.95:1, black behind white at 21:1, and gray behind white at 3.95:1 with the page kept out.
+#    A wrong helper fails the run.
+$selfTest = Test-FoundryTextBackgroundSelfTest -Path (Join-Path $Out 'self-test.png')
+if ($selfTest.Problems.Count) { throw "Text-background self-test failed: $($selfTest.Problems -join '; ')" }
+$rows = $selfTest.Rows
+Write-Host "Self-test passed: the helper gives $($rows[0].Background) behind $($rows[0].Text) at $($rows[0].Ratio):1 on the box, $($rows[1].Background) behind $($rows[1].Text) at $($rows[1].Ratio):1 on the page, and $($rows[2].Background) behind $($rows[2].Text) at $($rows[2].Ratio):1 with the page kept out."
 if ($SelfTestOnly) { Write-Host 'PASS: self-test only (no app, no display or high contrast change).'; exit 0 }
 
 # 2. The four Windows high contrast schemes, at 1024 x 768 and 100%, with the PATH review open (default-window.ps1 checks the

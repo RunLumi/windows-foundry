@@ -135,8 +135,9 @@ public static object[] RingMode(byte[] p, int width, int height, int l, int t, i
 }
 
 // The most common colour among the pixels of the rectangle l,t to r,b that differ from colour bg by more than tolerance
-// (RGB distance). Returns the colour (-1 when none), its count and the number of pixels in the rectangle.
-public static object[] ContrastMode(byte[] p, int width, int height, int l, int t, int r, int b, int bg, double tolerance) {
+// (RGB distance) and are not the page colour page (within pageTolerance; page -1 means none). Returns the colour (-1 when
+// none), its count and the number of pixels in the rectangle.
+public static object[] ContrastMode(byte[] p, int width, int height, int l, int t, int r, int b, int bg, double tolerance, int page, double pageTolerance) {
   l = Math.Max(0, l); t = Math.Max(0, t); r = Math.Min(width, r); b = Math.Min(height, b);
   var counts = new System.Collections.Generic.Dictionary<int, int>();
   int total = 0;
@@ -145,28 +146,51 @@ public static object[] ContrastMode(byte[] p, int width, int height, int l, int 
       int c = Px(p, (y * width + x) * 4);
       total++;
       if (Distance(c, bg) <= tolerance) continue;
+      if (page >= 0 && Distance(c, page) <= pageTolerance) continue;
+      int k; counts.TryGetValue(c, out k); counts[c] = k + 1;
+    }
+  return ModeOf(counts, total);
+}
+
+// The most common colour inside the rectangle l,t to r,b that is not the page colour (within pageTolerance; page -1 means
+// none): the colour the text sits on. When surround, the colour of the box's border, is itself the page colour, the page
+// counts, since the text sits on the page. Returns the colour (-1 when none), its count and the number of pixels in the
+// rectangle, page pixels included.
+public static object[] BackgroundMode(byte[] p, int width, int height, int l, int t, int r, int b, int surround, int page, double pageTolerance) {
+  l = Math.Max(0, l); t = Math.Max(0, t); r = Math.Min(width, r); b = Math.Min(height, b);
+  bool onPage = page >= 0 && surround >= 0 && Distance(surround, page) <= pageTolerance;
+  var counts = new System.Collections.Generic.Dictionary<int, int>();
+  int total = 0;
+  for (int y = t; y < b; y++)
+    for (int x = l; x < r; x++) {
+      int c = Px(p, (y * width + x) * 4);
+      total++;
+      if (!onPage && page >= 0 && Distance(c, page) <= pageTolerance) continue;
       int k; counts.TryGetValue(c, out k); counts[c] = k + 1;
     }
   return ModeOf(counts, total);
 }
 
 // The bounding box of the pixels in the rectangle l,t to r,b that differ from colour bg by more than tolerance (RGB
-// distance). Returns left, top, right and bottom (right and bottom exclusive) and the number of such pixels; the count is 0
-// when there are none, and the box is then empty.
-public static int[] InkBox(byte[] p, int width, int height, int l, int t, int r, int b, int bg, double tolerance) {
+// distance) and are not the page colour page (within pageTolerance; page -1 means none). Returns left, top, right and
+// bottom (right and bottom exclusive), the number of such pixels and the number of page pixels in the rectangle. The count
+// is 0 when there are none, and the box is then empty.
+public static int[] InkBox(byte[] p, int width, int height, int l, int t, int r, int b, int bg, double tolerance, int page, double pageTolerance) {
   l = Math.Max(0, l); t = Math.Max(0, t); r = Math.Min(width, r); b = Math.Min(height, b);
-  int minX = int.MaxValue, minY = int.MaxValue, maxX = -1, maxY = -1, count = 0;
+  int minX = int.MaxValue, minY = int.MaxValue, maxX = -1, maxY = -1, count = 0, pageCount = 0;
   for (int y = t; y < b; y++)
     for (int x = l; x < r; x++) {
-      if (Distance(Px(p, (y * width + x) * 4), bg) <= tolerance) continue;
+      int c = Px(p, (y * width + x) * 4);
+      if (page >= 0 && Distance(c, page) <= pageTolerance) { pageCount++; continue; }
+      if (Distance(c, bg) <= tolerance) continue;
       count++;
       if (x < minX) minX = x;
       if (x > maxX) maxX = x;
       if (y < minY) minY = y;
       if (y > maxY) maxY = y;
     }
-  if (count == 0) return new int[] { 0, 0, 0, 0, 0 };
-  return new int[] { minX, minY, maxX + 1, maxY + 1, count };
+  if (count == 0) return new int[] { 0, 0, 0, 0, 0, pageCount };
+  return new int[] { minX, minY, maxX + 1, maxY + 1, count, pageCount };
 }
 '@
 }
@@ -338,36 +362,45 @@ function Get-FoundryContrastRatio {
 function Get-FoundryTextBackground {
   <# For each text element box (Left, Top, Right, Bottom and Name, in the window image's pixels, as Get-FoundryTextElements
      gives them). Surround is the most common colour along the element's own border, the colour around its text at the
-     edge of the box. Ink is the smallest box around the pixels in the element's box that differ from Surround by more than
-     InkTolerance: the text, and any box behind it that differs from Surround, with the empty space left out. Background is
-     the most common colour inside Ink, the colour the text sits on, with BackgroundShare, its share of Ink. Text is the most
-     common colour inside Ink that differs from Background by more than TextTolerance (RGB distance), with TextPixels, how many
-     pixels have it. Ratio is the WCAG contrast ratio of Text on Background. Outside is the most common colour of a ring Margin
-     pixels around Ink, with RingShare its share in that colour. Left to Bottom are Ink's bounds. Source is copied from the
-     element when it has one. Report only: nothing here decides pass or fail. Width and Height are the PNG's size in pixels.
-     Known limits: when glyphs cover half of Ink or more, Background reads as the text colour; when an element's border is
-     split between two colours, Surround and Ink can be wrong. #>
+     edge of the box. PageColour (0xRRGGBB; -1, the default, when there is none) is the colour of the page: in high contrast,
+     the window's system colour. Its pixels are neither ink nor text, so a page that shows between the lines of a box is not
+     read as a glyph. Ink is the smallest box around the pixels in the element's box that differ from Surround by more than
+     InkTolerance and are not the page colour: the text, and any box behind it, with the empty space and the page left out.
+     Background is the most common colour inside Ink, the colour the text sits on, with BackgroundShare, its share of the
+     pixels in Ink; page pixels do not vote unless Surround is the page colour itself. Text is the most common colour inside
+     Ink that differs from Background by more than TextTolerance (RGB distance) and is not the page colour, with TextPixels,
+     how many pixels have it. Ratio is the WCAG contrast ratio of Text on Background. Outside is the most common colour of a
+     ring Margin pixels around Ink, with RingShare its share in that colour. Left to Bottom are Ink's bounds; Page is the page
+     colour and PageInBox the number of page pixels in the element's box. Source is copied from the element when it has one.
+     Report only: nothing here decides pass or fail. Width and Height are the PNG's size in pixels. Known limits: when glyphs
+     cover half of Ink or more, Background reads as the text colour; when an element's border is split between two colours,
+     Surround and Ink can be wrong; text in the page colour cannot be told from the page. #>
   param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][int]$Width, [Parameter(Mandatory)][int]$Height,
-    [Parameter(Mandatory)][AllowEmptyCollection()]$Texts, [int]$Margin = 4, [double]$InkTolerance = 24.0, [double]$TextTolerance = 24.0)
+    [Parameter(Mandatory)][AllowEmptyCollection()]$Texts, [int]$Margin = 4, [double]$InkTolerance = 24.0, [double]$TextTolerance = 24.0,
+    [int]$PageColour = -1, [double]$PageTolerance = 24.0)
   $pixels = Read-FoundryPixels -Path $Path
+  $page = [int]$PageColour
+  $pageText = if ($page -ge 0) { '#{0:X6}' -f $page } else { $null }
   foreach ($t in $Texts) {
     $source = if ($t.PSObject.Properties['Source']) { $t.Source } else { $null }
     $borderMode = [FoundryContrast.Native]::RingMode($pixels, $Width, $Height, $t.Left, $t.Top, $t.Right, $t.Bottom, $t.Left + 1, $t.Top + 1, $t.Right - 1, $t.Bottom - 1)
     $surround = [int]$borderMode[0]
-    $ink = [FoundryContrast.Native]::InkBox($pixels, $Width, $Height, $t.Left, $t.Top, $t.Right, $t.Bottom, $surround, $InkTolerance)
+    $ink = [FoundryContrast.Native]::InkBox($pixels, $Width, $Height, $t.Left, $t.Top, $t.Right, $t.Bottom, $surround, $InkTolerance, $page, $PageTolerance)
+    $pageInBox = [int]$ink[5]
     if ($ink[4] -eq 0) {
       [pscustomobject]@{
         Name = $t.Name; Source = $source; Surround = if ($surround -ge 0) { '#{0:X6}' -f $surround } else { $null }
+        Page = $pageText; PageInBox = $pageInBox
         Left = $t.Left; Top = $t.Top; Right = $t.Right; Bottom = $t.Bottom
         Background = $null; BackgroundShare = $null; Text = $null; TextPixels = 0; Ratio = $null; Outside = $null; RingShare = $null
       }
       continue
     }
     $l = $ink[0]; $top = $ink[1]; $r = $ink[2]; $b = $ink[3]
-    $inside = [FoundryContrast.Native]::RingMode($pixels, $Width, $Height, $l, $top, $r, $b, 0, 0, 0, 0)
+    $inside = [FoundryContrast.Native]::BackgroundMode($pixels, $Width, $Height, $l, $top, $r, $b, $surround, $page, $PageTolerance)
     $background = [int]$inside[0]
     $backgroundShare = if ($inside[2] -gt 0) { [math]::Round([double]$inside[1] / [double]$inside[2], 2) } else { $null }
-    $text = [FoundryContrast.Native]::ContrastMode($pixels, $Width, $Height, $l, $top, $r, $b, $background, $TextTolerance)
+    $text = [FoundryContrast.Native]::ContrastMode($pixels, $Width, $Height, $l, $top, $r, $b, $background, $TextTolerance, $page, $PageTolerance)
     $textColour = [int]$text[0]
     $outside = [FoundryContrast.Native]::RingMode($pixels, $Width, $Height, $l - $Margin, $top - $Margin, $r + $Margin, $b + $Margin, $l, $top, $r, $b)
     $outsideColour = [int]$outside[0]
@@ -375,6 +408,7 @@ function Get-FoundryTextBackground {
     [pscustomobject]@{
       Name = $t.Name; Source = $source
       Surround = if ($surround -ge 0) { '#{0:X6}' -f $surround } else { $null }
+      Page = $pageText; PageInBox = $pageInBox
       Left = $l; Top = $top; Right = $r; Bottom = $b
       Background = if ($background -ge 0) { '#{0:X6}' -f $background } else { $null }
       BackgroundShare = $backgroundShare
@@ -389,10 +423,14 @@ function Get-FoundryTextBackground {
 
 function Test-FoundryTextBackgroundSelfTest {
   <# A self-test of Get-FoundryTextBackground on a synthetic PNG written to Path (its folder must exist). The image is 200 x 100:
-     a black window with a gray box (10..110 x 10..60), and two element boxes, 30..90 x 30..40 on the box and 30..90 x 80..90 on
-     the window. Each holds two white 40 x 1 strokes, at rows 33 and 37 and at rows 83 and 87. Expected: gray #808080 behind white
-     text at 3.95:1 on the box, and black behind white text at 21:1 on the window, with 80 text pixels in each. Returns Problems
-     (empty when the helper gives the expected values) and Rows (what it gave). #>
+     a black page with a gray box (10..109 x 10..59) and three element boxes, each with two white 40 x 1 strokes. 'on box' is
+     30..89 x 30..39, on the box (strokes at rows 33 and 37). 'on window' is 30..89 x 80..89, on the page (strokes at rows 83 and
+     87). 'box and page' is 30..89 x 40..61: rows 40 to 59 are on the box and rows 60 and 61 are page below it (strokes at rows
+     43 and 47). Black is given as the page colour. Expected: gray #808080 behind white text at 3.95:1 on the box, black behind
+     white at 21:1 on the window, and gray behind white at 3.95:1 in the third element, with 80 text pixels in each. The page
+     pixels in the three element boxes are 0, 520 and 120. Without the page colour the third element reads black text at 5.32:1,
+     the page taken for text; the page check is what guards that. Returns Problems (empty when the helper gives the expected
+     values) and Rows (what it gave). #>
   param([Parameter(Mandatory)][string]$Path)
   Add-Type -AssemblyName System.Drawing
   $bmp = [Drawing.Bitmap]::new(200, 100, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
@@ -402,21 +440,23 @@ function Test-FoundryTextBackgroundSelfTest {
     $gray = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(128, 128, 128))
     $white = [Drawing.SolidBrush]::new([Drawing.Color]::White)
     $g.FillRectangle($gray, 10, 10, 100, 50)
-    foreach ($y in 33, 37, 83, 87) { $g.FillRectangle($white, 40, $y, 40, 1) }
+    foreach ($y in 33, 37, 43, 47, 83, 87) { $g.FillRectangle($white, 40, $y, 40, 1) }
     $bmp.Save($Path, [Drawing.Imaging.ImageFormat]::Png)
   } finally { $g.Dispose(); $bmp.Dispose() }
-  $rows = @(Get-FoundryTextBackground -Path $Path -Width 200 -Height 100 -Texts @(
+  $rows = @(Get-FoundryTextBackground -Path $Path -Width 200 -Height 100 -PageColour 0x000000 -Texts @(
       [pscustomobject]@{ Name = 'on box'; Left = 30; Top = 30; Right = 90; Bottom = 40 }
       [pscustomobject]@{ Name = 'on window'; Left = 30; Top = 80; Right = 90; Bottom = 90 }
+      [pscustomobject]@{ Name = 'box and page'; Left = 30; Top = 40; Right = 90; Bottom = 62 }
     ))
   $expect = @(
-    @{ Surround = '#808080'; Background = '#808080'; Text = '#FFFFFF'; Ratio = 3.95; TextPixels = 80 }
-    @{ Surround = '#000000'; Background = '#000000'; Text = '#FFFFFF'; Ratio = 21; TextPixels = 80 }
+    @{ Surround = '#808080'; Background = '#808080'; Text = '#FFFFFF'; Ratio = 3.95; TextPixels = 80; PageInBox = 0 }
+    @{ Surround = '#000000'; Background = '#000000'; Text = '#FFFFFF'; Ratio = 21; TextPixels = 80; PageInBox = 520 }
+    @{ Surround = '#808080'; Background = '#808080'; Text = '#FFFFFF'; Ratio = 3.95; TextPixels = 80; PageInBox = 120 }
   )
   $problems = [Collections.Generic.List[string]]::new()
   if ($rows.Count -ne $expect.Count) { $problems.Add("expected $($expect.Count) rows, got $($rows.Count)") }
   for ($i = 0; $i -lt [math]::Min($rows.Count, $expect.Count); $i++) {
-    foreach ($key in 'Surround', 'Background', 'Text', 'Ratio', 'TextPixels') {
+    foreach ($key in 'Surround', 'Background', 'Text', 'Ratio', 'TextPixels', 'PageInBox') {
       if ($rows[$i].$key -ne $expect[$i][$key]) { $problems.Add("'$($rows[$i].Name)': $key is $($rows[$i].$key), expected $($expect[$i][$key])") }
     }
   }

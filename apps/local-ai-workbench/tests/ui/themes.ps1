@@ -178,7 +178,7 @@ try {
             try {
               $frame = Get-FoundryWindowFrame $app
               $texts = @(Get-FoundryTextElements -App $app -Window $frame)
-              $entry.textBackground = @(Get-FoundryTextBackground -Path $shot.Path -Width $shot.Width -Height $shot.Height -Texts $texts)
+              $pageColour = if (Get-FoundryHighContrast) { Get-FoundrySysColor -Index 5 } else { -1 }; $entry.textBackground = @(Get-FoundryTextBackground -Path $shot.Path -Width $shot.Width -Height $shot.Height -Texts $texts -PageColour $pageColour)
             } catch {
               $entry.textBackgroundError = $_.Exception.Message
             }
