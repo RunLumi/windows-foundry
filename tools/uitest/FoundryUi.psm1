@@ -259,6 +259,7 @@ Add-Type -Namespace FoundryUi -Name Keys -MemberDefinition @'
 [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr hWnd);
 [DllImport("user32.dll")] static extern void SwitchToThisWindow(IntPtr hWnd, bool fAltTab);
 [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hWnd, int index);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
 public static int LastActivateError;
 // Windows refuses SetForegroundWindow to a background process; sharing the foreground thread's input state for the
@@ -318,17 +319,44 @@ function Get-FoundryWindowDiagnosis {
   "last SetForegroundWindow error $([FoundryUi.Keys]::LastActivateError); visible top-level windows: " + ($rows -join ' | ')
 }
 
+function Test-FoundryInFront {
+  <# Activates the window up to 20 times, 100 ms apart, and reports whether the app's process holds the foreground. #>
+  param([Parameter(Mandatory)]$App, [IntPtr]$Hwnd)
+  for ($i = 0; $i -lt 20; $i++) {
+    $pid2 = [uint32]0
+    [void][FoundryUi.Keys]::GetWindowThreadProcessId([FoundryUi.Keys]::GetForegroundWindow(), [ref]$pid2)
+    if ($pid2 -eq $App.Process.Id) { return $true }
+    [void][FoundryUi.Keys]::Activate($Hwnd)
+    Start-Sleep -Milliseconds 100
+  }
+  return $false
+}
+
+function Close-FoundryFirstRunWindow {
+  <# On GitHub's windows-11-arm runner, the first sign-in page of Windows setup (a top-level window of class Shell_OOBEProxy,
+     titled "Microsoft account") stays in front and holds the foreground for a whole keyboard drive (msix-package runs
+     52615574257 to 52653466175). Only on GitHub Actions, where the runner owns the session, this asks that window to close
+     with WM_CLOSE and returns how many it asked. Anywhere else it does nothing, so a person's own sign-in page is never closed. #>
+  if (-not $env:GITHUB_ACTIONS) { return 0 }
+  $asked = 0
+  $windows = $script:U::RootElement.FindAll($script:Scope::Children, [Windows.Automation.Condition]::TrueCondition)
+  foreach ($w in $windows) {
+    $c = $w.Current
+    if ($c.IsOffscreen -or $c.ClassName -ne 'Shell_OOBEProxy') { continue }
+    [void][FoundryUi.Keys]::PostMessage([IntPtr]$c.NativeWindowHandle, [uint32]0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+    $asked++
+  }
+  if ($asked) { Start-Sleep -Seconds 3 }
+  return $asked
+}
+
 function Assert-FoundryForeground {
   <# Brings the app window to the front and throws unless the foreground window belongs to the app's process. #>
   param([Parameter(Mandatory)]$App)
   $hwnd = [IntPtr]$App.Window.Current.NativeWindowHandle
-  for ($i = 0; $i -lt 20; $i++) {
-    $pid2 = [uint32]0
-    [void][FoundryUi.Keys]::GetWindowThreadProcessId([FoundryUi.Keys]::GetForegroundWindow(), [ref]$pid2)
-    if ($pid2 -eq $App.Process.Id) { return }
-    [void][FoundryUi.Keys]::Activate($hwnd)
-    Start-Sleep -Milliseconds 100
-  }
+  if (Test-FoundryInFront $App $hwnd) { return }
+  # A first-run sign-in page on the ARM64 runner can hold the foreground: close it, then try once more.
+  if ((Close-FoundryFirstRunWindow) -gt 0 -and (Test-FoundryInFront $App $hwnd)) { return }
   # Name the window that holds the foreground, so a failure says what is in front of the app (for example a system dialog).
   $fgPid = [uint32]0
   [void][FoundryUi.Keys]::GetWindowThreadProcessId([FoundryUi.Keys]::GetForegroundWindow(), [ref]$fgPid)
