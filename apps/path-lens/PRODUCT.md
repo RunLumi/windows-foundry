@@ -263,3 +263,10 @@ Limits, and what this does not show:
 - When glyphs cover half of the ink or more, the helper reads the text colour as the background. No label here reached that, and the self-test covers only the small-coverage case.
 - Only 1024 x 768 at 100%, with the review closed, open at the top and open scrolled to the bottom. Not measured: 150% and 200% scale with this helper (200% cannot be set on the runner), the dark theme, Narrator, ARM64, the installed package, a standard user.
 - The ratios are WCAG 2.x relative-luminance ratios of the colours read from the window image. This is a measurement, not a certified accessibility audit.
+
+## Text behind each label, page regions checked (2026-12-30)
+The shared helper gained a region rule (`Region`; see the local-ai-workbench section of 2026-12-30). Re-run on GitHub's Windows runner (`ui-capture.yml`, drive `apps/path-lens/tests/ui/text-background.ps1`, head b68aeba): run [52721258161](https://github.com/RunLumi/windows-foundry/actions/runs/52721258161) passed with exit 0. The self-test passed, and the default-window gates passed in all four high contrast schemes.
+
+No element of Command Doctor's window has a region, so the labels are the same as in the 2026-12-29 section: the main labels measure 16.29:1 (High Contrast Black), 12.95:1 (#1), 10.43:1 (White) and 21:1 (#2). The lowest measured label per scheme is 6.69:1 (Black, "Copy report" in #A6A6A6), 5.43:1 (White, "Copy report" in #676767), 5.32:1 (#1, "Copy report" and "Copy user proposal" in #A6A6A6) and 8.63:1 (#2). The 2026-12-29 numbers stand.
+
+Limits: as in the 2026-12-29 section. The "User PATH" row is still unmeasured, because its box is clipped by the scroll area.
