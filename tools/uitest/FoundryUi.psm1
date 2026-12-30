@@ -440,17 +440,43 @@ function Send-FoundryText {
 }
 
 function Get-FoundryFocus {
-  <# The element with keyboard focus, described for a focus-order log. InApp is false when focus left the app's process. #>
+  <# The element with keyboard focus, described for a focus-order log. InApp is false when focus left the app's process;
+     ProcessName names the process that holds it (for example a shell pane), so a focus loss can be attributed. #>
   param([Parameter(Mandatory)]$App)
   $e = $script:U::FocusedElement
-  if (-not $e) { return [pscustomobject]@{ InApp = $false; AutomationId = ''; Name = ''; Type = ''; Enabled = $false; Offscreen = $true; Rect = '' } }
+  if (-not $e) { return [pscustomobject]@{ InApp = $false; AutomationId = ''; Name = ''; Type = ''; Enabled = $false; Offscreen = $true; Rect = ''; ProcessName = '' } }
   $c = $e.Current
   $r = $c.BoundingRectangle
+  $owner = if ($c.ProcessId) { Get-Process -Id $c.ProcessId -ErrorAction SilentlyContinue } else { $null }
   [pscustomobject]@{
     InApp = ($c.ProcessId -eq $App.Process.Id); AutomationId = $c.AutomationId; Name = $c.Name
     Type = if ($c.ControlType) { $c.ControlType.ProgrammaticName -replace '^ControlType\.', '' } else { '' }; Enabled = $c.IsEnabled; Offscreen = $c.IsOffscreen
     Rect = if ($r.IsEmpty) { '' } else { '{0},{1},{2},{3}' -f [int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height }
+    ProcessName = if ($owner) { [string]$owner.ProcessName } else { '' }
   }
+}
+
+function Restore-FoundryFocus {
+  <# Another process took keyboard focus: on windows-11-arm a shell pane appeared between two Tab presses (msix-package run
+     52657651925, 2026-12-30). Brings the app's window back to the front without sending any key, and returns the focus read
+     again. The caller then chooses its next key from the focus it sees, not from a count of Tab presses it made. Throws, with
+     Assert-FoundryForeground's message, when the app cannot be brought back. #>
+  param([Parameter(Mandatory)]$App, [int]$SettleMs = 300)
+  Assert-FoundryForeground $App
+  Start-Sleep -Milliseconds $SettleMs
+  Get-FoundryFocus $App
+}
+
+function Invoke-FoundryFocusDrill {
+  <# Test only: makes the taskbar the foreground window, which takes keyboard focus away from the app as another program does,
+     and reports whether focus left the app. A drive then checks that Restore-FoundryFocus brings the app back. #>
+  param([Parameter(Mandatory)]$App)
+  $taskbar = $script:U::RootElement.FindFirst($script:Scope::Children, [Windows.Automation.PropertyCondition]::new($script:U::ClassNameProperty, 'Shell_TrayWnd'))
+  if (-not $taskbar) { return [pscustomobject]@{ TookFocus = $false; Reason = 'no taskbar window' } }
+  [void][FoundryUi.Keys]::Activate([IntPtr]$taskbar.Current.NativeWindowHandle)
+  Start-Sleep -Milliseconds 500
+  $after = Get-FoundryFocus $App
+  [pscustomobject]@{ TookFocus = (-not $after.InApp); Reason = "focus now on '$($after.Name)' ($($after.Type), $($after.ProcessName))" }
 }
 
 function Get-FoundryTextElements {
@@ -503,4 +529,4 @@ function Get-FoundryTextElements {
 Export-ModuleMember -Function Start-FoundryApp, Stop-FoundryApp, Find-FoundryElement, Set-FoundryValue, Get-FoundryValue,
   Invoke-FoundryButton, Wait-FoundryText, Get-FoundryAccessibilityIssues, Save-FoundryWindowImage, Set-FoundryAppTheme, Restore-FoundryAppTheme,
   Assert-FoundryForeground, Send-FoundryKey, Send-FoundryText, Get-FoundryFocus, Maximize-FoundryWindow, Close-FoundryApp, Wait-FoundryEnabled,
-  Get-FoundryElementBox, Get-FoundryWindowFrame, Test-FoundryBoxInside, Get-FoundryScrollAncestor, Get-FoundryTextElements
+  Get-FoundryElementBox, Get-FoundryWindowFrame, Test-FoundryBoxInside, Get-FoundryScrollAncestor, Get-FoundryTextElements, Restore-FoundryFocus, Invoke-FoundryFocusDrill
