@@ -22,18 +22,27 @@ close, not a key press. Steps:
      focus stop the drive reached must be named.
   8. Close the window with the app's own close and check that the process exits.
 
+Focus that another process takes between two presses is not counted as a press: the drive brings the app back with no key
+sent, reads the focus again and lists each loss in focusLeftApp (the process and the control that held focus). On GitHub
+Actions, or with -FocusDrill, it also takes the foreground away once before step 6 (focusDrill), so this recovery runs in CI.
+
 At -ScalePercent other than 100 the display's scale is set for the run and restored afterwards. The app must report
 96 x scale / 100 dpi on its launch capture (launch.png), so a run at another scale fails rather than testing the wrong size.
 dpi-scale-gates.ps1 runs it at 150% on a 1920 x 1080 display.
 
-Usage: powershell -File keyboard-only.ps1 -Exe <PathLens.App.exe> [-Out <folder>] [-ScalePercent 100]
+With -AppUserModelId (<PackageFamilyName>!App of an installed MSIX package) the app under test is the installed one, activated
+through the shell with its package identity. tools/msix-smoke.ps1 -Drive passes it. Without it the exe is started directly.
+
+Usage: powershell -File keyboard-only.ps1 -Exe <PathLens.App.exe> [-AppUserModelId <PackageFamilyName>!App] [-Out <folder>] [-ScalePercent 100] [-FocusDrill]
 Writes keyboard-only.json and trace.log to <Out> (on GitHub Actions: ui-capture\path-lens\keyboard-only, which the
 workflow uploads) and prints the summary. Exit code 0 means every check passed.
 #>
 param(
   [Parameter(Mandatory)][string]$Exe,
   [string]$Out = '',
-  [ValidateRange(100, 300)][int]$ScalePercent = 100
+  [ValidateRange(100, 300)][int]$ScalePercent = 100,
+  [string]$AppUserModelId = '',
+  [switch]$FocusDrill
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
@@ -47,7 +56,7 @@ $Exe = (Resolve-Path $Exe).Path
 
 $problems = New-Object System.Collections.Generic.List[string]
 $stops = New-Object System.Collections.Generic.List[object]
-$summary = [ordered]@{ exe = $Exe }
+$summary = [ordered]@{ exe = $Exe; appUserModelId = $AppUserModelId }
 
 function Write-Trace([string]$Message) {
   Add-Content -LiteralPath (Join-Path $Out 'trace.log') -Value ('{0:HH:mm:ss.fff} {1}' -f (Get-Date), $Message)
@@ -71,12 +80,25 @@ function Test-Wanted($Focus, [string]$Id, [string]$NamePattern) {
   return ($Focus.Name -match $NamePattern)
 }
 
+# Focus that another process takes between two presses, with the process that held it: evidence, and the input for the next key.
+$focusLeft = New-Object System.Collections.Generic.List[object]
+
 # Presses Tab until focus is on the wanted stop (an AutomationId, or a name pattern). Throws when it is not reached.
 function Reach-Stop($App, [string]$Step, [string]$Id = '', [string]$NamePattern = '', [int]$MaxPresses = 12) {
+  # Every stop Tab passes over is logged too, so a control without a name is reported even when it is not the target.
   for ($i = 0; $i -le $MaxPresses; $i++) {
     $f = Get-FoundryFocus $App
+    if (-not $f.InApp) {
+      # Another process holds focus: on windows-11-arm a shell pane took it between two Tabs (msix-package run 52657651925).
+      # Bring the app back and continue from the focus it reports. Sending the next Tab from the press count would skip a stop.
+      $focusLeft.Add([pscustomobject]@{ step = "$Step, press $i"; process = $f.ProcessName; type = $f.Type; name = $f.Name })
+      Write-Trace "focus left the app at '$Step, press $i': $($f.ProcessName) $($f.Type) '$($f.Name)'"
+      $f = Restore-FoundryFocus $App
+      if (-not $f.InApp) { throw "${Step}: focus stayed in $($f.ProcessName) ($($f.Type) '$($f.Name)') after the app was brought back" }
+      Write-Trace "focus back in the app at '$Step': '$($f.Name)' ($($f.AutomationId))"
+    }
     if (Test-Wanted $f $Id $NamePattern) { return $f }
-    if ($i -lt $MaxPresses) { Send-FoundryKey $App Tab }
+    if ($i -lt $MaxPresses) { Send-FoundryKey $App Tab; $null = Add-Stop "$Step, press $($i + 1)" $App }
   }
   $want = if ($Id) { $Id } else { "a name matching '$NamePattern'" }
   throw "${Step}: Tab did not reach $want within $MaxPresses presses; focus is on '$($f.Name)' ($($f.AutomationId))"
@@ -125,7 +147,7 @@ $app = $null
 $previousScale = $null
 try {
   if ($ScalePercent -ne 100) { $previousScale = Set-FoundryDpiScale -Percent $ScalePercent }
-  $app = Start-FoundryApp -Exe $Exe
+  $app = Start-FoundryApp -Exe $Exe -AppUserModelId $AppUserModelId
   Maximize-FoundryWindow -App $app
   Assert-FoundryForeground -App $app
   Start-Sleep -Milliseconds 500
@@ -209,9 +231,21 @@ try {
     $null = Add-Stop 'User PATH' $app
   }
 
+  # Focus-loss drill (GitHub Actions, or -FocusDrill locally): the taskbar takes the foreground with focus where step 5 left it,
+  # as a shell pane did on windows-11-arm. Step 6 must bring the app back and reach Settings from the focus it finds.
+  $focusLeftBeforeDrill = $focusLeft.Count
+  $drillRan = [bool]($FocusDrill -or $env:GITHUB_ACTIONS)
+  if ($drillRan) {
+    Write-Trace 'focus-loss drill'
+    $drill = Invoke-FoundryFocusDrill $app
+    $summary['focusDrill'] = "tookFocus=$($drill.TookFocus): $($drill.Reason)"
+    if (-not $drill.TookFocus) { $problems.Add("the focus drill did not take focus from the app, so the recovery path was not exercised ($($drill.Reason))") }
+  }
+
   # 6. Settings flyout: Enter opens it, Tab reaches the privacy link, Escape returns focus to Settings.
   Write-Trace 'Settings flyout'
   $null = Reach-Stop $app 'to Settings' -Id 'SettingsButton' -MaxPresses 14
+  if ($drillRan -and $focusLeft.Count -le $focusLeftBeforeDrill) { $problems.Add('the first step after the focus drill saw no focus loss, so the recovery path did not run') }
   Send-FoundryKey $app Enter -SettleMs 300
   $first = Wait-FlyoutFocus $app
   $null = Add-Stop 'Settings opened' $app
@@ -252,6 +286,7 @@ try {
   }
 }
 
+$summary['focusLeftApp'] = $focusLeft.ToArray()
 $summary['stops'] = $stops.ToArray()
 $summary['problems'] = $problems.ToArray()
 $summary['result'] = if ($problems.Count -eq 0) { 'passed' } else { 'failed' }

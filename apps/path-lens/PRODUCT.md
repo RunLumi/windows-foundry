@@ -270,3 +270,23 @@ The shared helper gained a region rule (`Region`; see the local-ai-workbench sec
 No element of Command Doctor's window has a region, so the labels are the same as in the 2026-12-29 section: the main labels measure 16.29:1 (High Contrast Black), 12.95:1 (#1), 10.43:1 (White) and 21:1 (#2). The lowest measured label per scheme is 6.69:1 (Black, "Copy report" in #A6A6A6), 5.43:1 (White, "Copy report" in #676767), 5.32:1 (#1, "Copy report" and "Copy user proposal" in #A6A6A6) and 8.63:1 (#2). The 2026-12-29 numbers stand.
 
 Limits: as in the 2026-12-29 section. The "User PATH" row is still unmeasured, because its box is clipped by the scroll area.
+
+## Keyboard drive: focus recovery and the installed package (2026-12-30)
+Drive: [keyboard-only.ps1](tests/ui/keyboard-only.ps1). Change (test only; no app code, no package), following port-lens's drive (`apps/port-lens/PRODUCT.md`, "Installed package on ARM64: focus recovery", PR 154):
+
+- `Reach-Stop` reads the focus before every press. When another process holds it, the drive records the step, the process and the control in `focusLeftApp`, calls `Restore-FoundryFocus` (`tools/uitest/FoundryUi.psm1`) with no key sent, and chooses its next key from the focus it reads. If the app cannot get focus back, the step fails and names the process. Every stop Tab passes over is logged, so a control without a name is reported even when it is not the target.
+- Focus-loss drill: on GitHub Actions, or with `-FocusDrill`, the taskbar takes the foreground once before step 6 (`Invoke-FoundryFocusDrill`), with focus in the User PATH field where step 5 left it. The first step after the drill must record a focus loss, or the drive fails, so the recovery path runs in every CI run.
+- `-AppUserModelId <PackageFamilyName>!App` runs the installed MSIX package, activated through the shell with its package identity. `tools/msix-smoke.ps1 -Drive` passes it. Without it the exe is started directly. Before this change the drive could not run on an installed package.
+
+Runs (head `c012c04`, branch `idea-loop/2026-12-30-path-lens-focus-recovery`, PR 156):
+- `msix-package.yml` [52758236549](https://github.com/RunLumi/windows-foundry/actions/runs/52758236549), test flavor, drive `apps/path-lens/tests/ui/keyboard-only.ps1`: success. The installed x64 package and the installed ARM64 package each ran the keyboard drive between the smoke test's first launch and its update: exit 0, 0 problems. Both architectures were installed, launched, updated to 1.0.1.0 and uninstalled (job `smoke-arm64` passed).
+- `ui-capture.yml` [52758256519](https://github.com/RunLumi/windows-foundry/actions/runs/52758256519), published x64 exe, same drive: success, 0 problems, launch capture at 96 dpi.
+- `ui-capture.yml` [52758948563](https://github.com/RunLumi/windows-foundry/actions/runs/52758948563), published x64 exe, drive `apps/path-lens/tests/ui/dpi-scale-gates.ps1`: success. The default-window gates pass at 100% and 150% with the PATH review open, in the dark theme and in the four high contrast schemes, and the keyboard drive at 150% passed on a 144 dpi launch capture.
+
+In every keyboard run above the drill took focus (`explorer`, a taskbar pane), and the first step after it recorded that one focus loss, at "to Settings, press 0". No run recorded any other focus loss. So no natural focus race happened in these runs, and the race that port-lens saw on ARM64 (run 52657651925) was not reproduced on path-lens. The drill proves the recovery path, not the cause of that race.
+
+Verification on this PC: `tools/foundry.py validate` passes (20 apps); `tools/tests` 49 OK; `foundry check path-lens`: 0 warnings, 0 errors, 35 of 35 tests pass; the script parses with 0 errors in Windows PowerShell 5.1, and it is ASCII with CRLF line endings. Foundry CI [52758315136](https://github.com/RunLumi/windows-foundry/actions/runs/52758315136) on the same head: `Foundry required` passed.
+
+Store state: Command Doctor is Live since 2026-12-24 (Store ID `9N1WL71R54R6`, version 1.0.0). Its public page answered HTTP 200 after one redirect on 2026-12-30 (read only). No Store package was built and nothing was submitted. The live 1.0.0 package does not contain this drive change.
+
+Not verified: a focus race on path-lens without the drill; Narrator; 200% scale; the Store-signed package. This is test evidence from GitHub's virtual machines, not from a physical PC or a signed build.

@@ -83,6 +83,14 @@
       "date": "2026-12-30",
       "source": "PRODUCT.md#text-behind-each-label-page-regions-checked-2026-12-30",
       "public": false
+    },
+    {
+      "id": "keyboard-focus-recovery-installed",
+      "result": "Keyboard-only core task passes on the installed x64 and ARM64 test packages, on the published exe at 100%, and at 150% (144 dpi). Each run recovers the one focus loss that the focus-loss drill causes, and records no other (runs 52758236549, 52758256519 and 52758948563 on commit c012c04).",
+      "caveat": "GitHub's Windows runner (virtual machines) with test builds that have no telemetry values. Not measured: a focus race without the drill, Narrator, 200% scale, the Store-signed package.",
+      "date": "2026-12-30",
+      "source": "PRODUCT.md#keyboard-drive-focus-recovery-and-the-installed-package-2026-12-30",
+      "public": false
     }
   ]
 }
