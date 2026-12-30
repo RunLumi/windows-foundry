@@ -235,3 +235,17 @@ Runs (`msix-package.yml`, test flavor, branch `idea-loop/2026-12-30-arm64-focus-
 Not established: which process takes focus in the race, and whether it recurs without the drill. A recurrence now appears in `focusLeftApp` with its process. path-lens's keyboard drive has its own copy of the old Tab loop; it is unchanged in this run.
 
 Not verified: Narrator; 200% scale; the light theme on the installed package; the Store-signed package. This is test evidence from the test package, not from a signed or Store build.
+
+## Text behind each label in the high contrast schemes (2026-12-31)
+Drive: `apps/port-lens/tests/ui/text-background.ps1` (test only; no app code changed). It is report only, like path-lens's `text-background.ps1`, and it uses the shared helper `Get-FoundryTextBackground` (`tools/uitest/FoundryContrast.psm1`). The helper's self-test runs first and must give 3.95:1 on the box, 21:1 on the page and a black region that is not measured.
+
+Gates: each of Windows' four high contrast schemes, at 100% on 1024 x 768 and at 150% on 1920 x 1080, with the window maximized. Three states per gate: launch (the endpoint list empty), after Refresh (the endpoint list read) and after Diagnose (the verdict and the report). The drive presses the buttons through UI Automation's invoke pattern, not with keys; the keyboard gates (`theme-gates.ps1`, `dpi-scale-gates.ps1`) cover the keys.
+
+Run: [52800720863](https://github.com/RunLumi/windows-foundry/actions/runs/52800720863), `ui-capture.yml` with the drive input, on head c405a3a. The capture publishes the current main code as 0.0.1, so this is not the live 1.0.0 package. Conclusion success; the drive exited 0 in 135.2 s and all eight gates passed. Local, this PC: `foundry check port-lens` 0 warnings, 0 errors, 135 of 135 tests pass.
+
+Result (report only):
+- 256 element-states were read in the eight gates: 253 measured and 3 not measured (see below). Every measured label is at least 5.27:1 against the colour behind it, and none is below 4.5:1. The lowest is High Contrast White at 100%, "Loopback or wildcard address" (5.27:1). Lowest per scheme: High Contrast Black 6.69:1; High Contrast White 5.27:1 at 100% and 5.43:1 at 150%; High Contrast #1 5.32:1; High Contrast #2 8.63:1.
+- Boxes: in High Contrast Black, White and #1 the labels sit on a box in the scheme's colour (#202020, #FFFAEF and #2D3236) over a black page, drawn tight around the text (`hc-white-1024x768-100/launch.png` in the run's artifact `ui-capture-port-lens` shows it). In High Contrast #2 the labels sit on the black page with no box. Whether the box is wanted is the owner's decision; the same decision covers Document Change Evidence and Command Doctor.
+- Not measured: the title "Port Doctor" in High Contrast #2 at 150%, in all three states. The helper reads its white glyph strokes (1,441 px) as a region behind the text, so its Text and Ratio are empty. The image shows white on black; that is a visual observation, not a measured ratio. The helper's region test cannot separate large glyphs from a box.
+
+Caveats: GitHub's Windows runner only, with the displays and the scale set by the drive. Not covered by this drive: the installed package, ARM64, Narrator, 200% scale and the light theme. Not verified: the live 1.0.0 package and the Store-signed package.

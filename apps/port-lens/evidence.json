@@ -51,6 +51,14 @@
       "date": "2026-12-30",
       "source": "PRODUCT.md#installed-package-on-arm64-focus-recovery-2026-12-30-pr-154",
       "public": false
+    },
+    {
+      "id": "text-behind-labels-high-contrast",
+      "result": "Every label the helper measures in the four high contrast schemes (100% on 1024 x 768 and 150% on 1920 x 1080, three states of the core task) is at least 5.27:1 against the colour behind it; none is below 4.5:1 (253 element-states). The labels sit on a box in High Contrast Black, White and #1.",
+      "caveat": "GitHub's Windows runner only, on the published x64 build of main (not the live 1.0.0 package or the Store package). Report only: the owner decides whether the boxes are wanted. One title in High Contrast #2 at 150% is not measured (a helper limit with large glyphs). Not measured: the installed package, ARM64, Narrator, 200% scale and the light theme.",
+      "date": "2026-12-31",
+      "source": "PRODUCT.md#text-behind-each-label-in-the-high-contrast-schemes-2026-12-31",
+      "public": false
     }
   ]
 }
