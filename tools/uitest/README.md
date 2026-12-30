@@ -18,7 +18,7 @@ Shared PowerShell for driving Windows Foundry apps through UI Automation. Use it
 | `Stop-FoundryApp $app` | Stop the process |
 | `Close-FoundryApp $app` | Close the window as a user does (`CloseMainWindow`) and wait for the process to exit; throws if it stays open |
 | `Wait-FoundryEnabled $app <AutomationId>` | Wait until a control is enabled (a command that a batch disables while it runs) |
-| `Send-FoundryKey $app Tab [-Shift] [-Ctrl] [-Alt]` / `Send-FoundryText $app <text>` | Real key presses (SendInput) for keyboard-only drives; refuses unless the app's window is in the foreground |
+| `Send-FoundryKey $app Tab [-Shift] [-Ctrl] [-Alt]` / `Send-FoundryText $app <text>` | Real key presses (SendInput) for keyboard-only drives; refuses unless the app's window is in the foreground; before it refuses, it tries activation, and on GitHub Actions also closes a first-run sign-in page and stops a WWAHost process that holds the foreground, then clicks the app's own caption (only on that window). The failure names the window in front |
 | `Get-FoundryFocus $app` | The focused element (id, name, type, rectangle) and whether focus is still inside the app |
 | `Get-FoundryElementBox $element` | An element's bounding rectangle in physical pixels (`Left`, `Top`, `Right`, `Bottom`, `Empty`) |
 | `Get-FoundryWindowFrame $app` | The visible window's DWM frame in the same form, without the invisible resize border |
