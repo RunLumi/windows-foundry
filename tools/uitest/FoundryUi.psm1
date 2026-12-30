@@ -255,17 +255,43 @@ Add-Type -Namespace FoundryUi -Name Keys -MemberDefinition @'
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
 [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
-[DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
+[DllImport("user32.dll", SetLastError = true)] static extern bool SetForegroundWindow(IntPtr hWnd);
 [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr hWnd);
+[DllImport("user32.dll")] static extern void SwitchToThisWindow(IntPtr hWnd, bool fAltTab);
+[DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hWnd, int index);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder className, int maxCount);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder text, int maxCount);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+[StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+[DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT point);
+[DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+// A real click on the app's own caption makes its window the foreground window, even when the foreground lock would refuse
+// SetForegroundWindow. The click is sent only when the window under the point is the app's top-level window (GA_ROOT = 2).
+public static bool ClickCaption(IntPtr hWnd, int x, int y) {
+  IntPtr hit = WindowFromPoint(new POINT { X = x, Y = y });
+  if (hit == IntPtr.Zero || GetAncestor(hit, 2) != hWnd) return false;
+  SetCursorPos(x, y);
+  Send(new[] { Mouse(0x0002), Mouse(0x0004) });   // MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP at the cursor position
+  return true;
+}
+static INPUT Mouse(uint flags) { var i = new INPUT { type = 0 }; i.u.mi = new MOUSEINPUT { dwFlags = flags }; return i; }
 [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+public static int LastActivateError;
 // Windows refuses SetForegroundWindow to a background process; sharing the foreground thread's input state for the
-// call is the usual workaround. No input is sent to the other window.
+// call is the usual workaround. When another window still holds the foreground (on windows-11-arm a WWAHost window did
+// so for a whole keyboard drive, 2026-12-30), SwitchToThisWindow, the call Alt+Tab uses, activates the window without
+// that lock. No input is sent to the other window.
 public static bool Activate(IntPtr hWnd) {
   uint ignored;
+  LastActivateError = 0;
   uint fg = GetWindowThreadProcessId(GetForegroundWindow(), out ignored), me = GetCurrentThreadId();
   bool attached = fg != 0 && fg != me && AttachThreadInput(me, fg, true);
-  try { BringWindowToTop(hWnd); return SetForegroundWindow(hWnd); }
+  try { BringWindowToTop(hWnd); if (!SetForegroundWindow(hWnd)) LastActivateError = Marshal.GetLastWin32Error(); }
   finally { if (attached) AttachThreadInput(me, fg, false); }
+  if (GetForegroundWindow() != hWnd) SwitchToThisWindow(hWnd, true);
+  return GetForegroundWindow() == hWnd;
 }
 static INPUT Key(ushort vk, ushort scan, uint flags) { var i = new INPUT { type = 1 }; i.u.ki = new KEYBDINPUT { wVk = vk, wScan = scan, dwFlags = flags }; return i; }
 public static void Press(ushort[] modifiers, ushort vk) {
@@ -289,23 +315,109 @@ $script:VirtualKeys = @{
   Home = 0x24; End = 0x23; F6 = 0x75; A = 0x41; Shift = 0x10; Ctrl = 0x11; Alt = 0x12
 }
 
+function Get-FoundryWindowDiagnosis {
+  <# One line for a failure message: the last SetForegroundWindow error and the visible top-level windows, each with its
+     process, class, title and whether it is in front or topmost. Read only; it sends no input. #>
+  $fgHwnd = [FoundryUi.Keys]::GetForegroundWindow()
+  $rows = New-Object System.Collections.Generic.List[string]
+  $windows = $script:U::RootElement.FindAll($script:Scope::Children, [Windows.Automation.Condition]::TrueCondition)
+  foreach ($w in $windows) {
+    $c = $w.Current
+    if ($c.IsOffscreen) { continue }
+    $hwnd = [IntPtr]$c.NativeWindowHandle
+    $proc = Get-Process -Id $c.ProcessId -ErrorAction SilentlyContinue
+    $procName = if ($proc) { $proc.ProcessName } else { '?' }
+    $flags = @()
+    if ($hwnd -eq $fgHwnd) { $flags += 'in front' }
+    if (([FoundryUi.Keys]::GetWindowLong($hwnd, -20) -band 0x8) -ne 0) { $flags += 'topmost' }
+    $rows.Add(("pid {0} {1} class '{2}' title '{3}' {4}" -f $c.ProcessId, $procName, $c.ClassName, $c.Name, ($flags -join ', ')).TrimEnd())
+    if ($rows.Count -ge 12) { break }
+  }
+  $fgText = New-Object System.Text.StringBuilder 512; [void][FoundryUi.Keys]::GetWindowText($fgHwnd, $fgText, 512)
+  $fgClass = New-Object System.Text.StringBuilder 256; [void][FoundryUi.Keys]::GetClassName($fgHwnd, $fgClass, 256)
+  "last SetForegroundWindow error $([FoundryUi.Keys]::LastActivateError); foreground window class '$fgClass' title '$fgText' visible $([FoundryUi.Keys]::IsWindowVisible($fgHwnd)); visible top-level windows: " + ($rows -join ' | ')
+}
+
+# What this module closed or stopped on the way to the foreground, for a failure message.
+$script:Cleared = New-Object System.Collections.Generic.List[string]
+
+function Stop-FoundryForegroundBlocker {
+  <# GitHub's windows-11-arm runner: after its sign-in page closed, a WWAHost process (the Web Account Manager host) kept the
+     foreground with no top-level window to close (msix-package runs 52653466175 and 52654505667). Only on GitHub Actions, and
+     only when the foreground process is named WWAHost, this stops that process. Returns $true when it stopped one. #>
+  if (-not $env:GITHUB_ACTIONS) { return $false }
+  $fgPid = [uint32]0
+  [void][FoundryUi.Keys]::GetWindowThreadProcessId([FoundryUi.Keys]::GetForegroundWindow(), [ref]$fgPid)
+  if (-not $fgPid) { return $false }
+  $proc = Get-Process -Id $fgPid -ErrorAction SilentlyContinue
+  if (-not $proc -or $proc.ProcessName -ne 'WWAHost') { return $false }
+  Stop-Process -Id $fgPid -Force -ErrorAction SilentlyContinue
+  $script:Cleared.Add("stopped WWAHost pid $fgPid")
+  Start-Sleep -Seconds 2
+  return $true
+}
+
+function Invoke-FoundryCaptionClick {
+  <# Clicks the empty caption of the app's own window, which makes it the foreground window. Keys.ClickCaption sends the click
+     only when the window under that point is the app's, so no other program receives input. Returns $true when it clicked. #>
+  param([Parameter(Mandatory)]$App, [IntPtr]$Hwnd)
+  $r = $App.Window.Current.BoundingRectangle
+  if ($r.IsEmpty) { return $false }
+  $x = [int]($r.X + $r.Width / 2)
+  $y = [int]($r.Y + 16)
+  if (-not [FoundryUi.Keys]::ClickCaption($Hwnd, $x, $y)) { return $false }
+  $script:Cleared.Add("clicked the app's caption at $x,$y")
+  return $true
+}
+
+function Test-FoundryInFront {
+  <# Activates the window up to 20 times, 100 ms apart, and reports whether the app's process holds the foreground. #>
+  param([Parameter(Mandatory)]$App, [IntPtr]$Hwnd)
+  for ($i = 0; $i -lt 20; $i++) {
+    $pid2 = [uint32]0
+    [void][FoundryUi.Keys]::GetWindowThreadProcessId([FoundryUi.Keys]::GetForegroundWindow(), [ref]$pid2)
+    if ($pid2 -eq $App.Process.Id) { return $true }
+    [void][FoundryUi.Keys]::Activate($Hwnd)
+    Start-Sleep -Milliseconds 100
+  }
+  return $false
+}
+
+function Close-FoundryFirstRunWindow {
+  <# On GitHub's windows-11-arm runner, the first sign-in page of Windows setup (a top-level window of class Shell_OOBEProxy,
+     titled "Microsoft account") stays in front and holds the foreground for a whole keyboard drive (msix-package runs
+     52615574257 to 52653466175). Only on GitHub Actions, where the runner owns the session, this asks that window to close
+     with WM_CLOSE and returns how many it asked. Anywhere else it does nothing, so a person's own sign-in page is never closed. #>
+  if (-not $env:GITHUB_ACTIONS) { return 0 }
+  $asked = 0
+  $windows = $script:U::RootElement.FindAll($script:Scope::Children, [Windows.Automation.Condition]::TrueCondition)
+  foreach ($w in $windows) {
+    $c = $w.Current
+    if ($c.IsOffscreen -or $c.ClassName -ne 'Shell_OOBEProxy') { continue }
+    [void][FoundryUi.Keys]::PostMessage([IntPtr]$c.NativeWindowHandle, [uint32]0x10, [IntPtr]::Zero, [IntPtr]::Zero)
+    $asked++
+  }
+  if ($asked) { $script:Cleared.Add("asked $asked first-run window(s) to close"); Start-Sleep -Seconds 3 }
+  return $asked
+}
+
 function Assert-FoundryForeground {
   <# Brings the app window to the front and throws unless the foreground window belongs to the app's process. #>
   param([Parameter(Mandatory)]$App)
   $hwnd = [IntPtr]$App.Window.Current.NativeWindowHandle
-  for ($i = 0; $i -lt 20; $i++) {
-    $pid2 = [uint32]0
-    [void][FoundryUi.Keys]::GetWindowThreadProcessId([FoundryUi.Keys]::GetForegroundWindow(), [ref]$pid2)
-    if ($pid2 -eq $App.Process.Id) { return }
-    [void][FoundryUi.Keys]::Activate($hwnd)
-    Start-Sleep -Milliseconds 100
-  }
+  if (Test-FoundryInFront $App $hwnd) { return }
+  # A first-run sign-in page on the ARM64 runner can hold the foreground: close it, then try once more.
+  # GitHub's ARM64 runner: a first-run sign-in page, then the WWAHost process behind it, can keep the foreground. Clear each, then try again.
+  if ((Close-FoundryFirstRunWindow) -gt 0) { if (Test-FoundryInFront $App $hwnd) { return } }
+  if (Stop-FoundryForegroundBlocker) { if (Test-FoundryInFront $App $hwnd) { return } }
+  if (Invoke-FoundryCaptionClick $App $hwnd) { if (Test-FoundryInFront $App $hwnd) { return } }
+  $actions = if ($script:Cleared.Count) { $script:Cleared -join '; ' } else { 'none' }
   # Name the window that holds the foreground, so a failure says what is in front of the app (for example a system dialog).
   $fgPid = [uint32]0
   [void][FoundryUi.Keys]::GetWindowThreadProcessId([FoundryUi.Keys]::GetForegroundWindow(), [ref]$fgPid)
   $fg = if ($fgPid) { Get-Process -Id $fgPid -ErrorAction SilentlyContinue } else { $null }
   $fgDesc = if ($fg) { "'$($fg.ProcessName)' pid $fgPid, main window title '$($fg.MainWindowTitle)'" } else { "pid $fgPid" }
-  throw "The app window is not in the foreground; refusing to send keys to another program (foreground: $fgDesc; app pid $($App.Process.Id))"
+  throw "The app window is not in the foreground; refusing to send keys to another program (foreground: $fgDesc; app pid $($App.Process.Id)). $(Get-FoundryWindowDiagnosis); actions tried: $actions"
 }
 
 function Send-FoundryKey {
