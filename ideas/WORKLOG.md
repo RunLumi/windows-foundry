@@ -1392,5 +1392,14 @@ Entry format:
 - Owner action needed: (1) decide OFL-11: hold (recommended, brief 19, "Owner decisions") or run the five-person import test against Actual Budget; (2) carried forward from the 02:12 entry: the prompt and ledger rule that say Partner Center enrollment is pending (the tracker shows live apps); the Document Change Evidence 1.0.1 decision; the high-contrast label boxes (Port Doctor, Document Change Evidence, Command Doctor); Port Doctor 1.0.1 before its files expire on 2027-01-08; the Marketplace Delivery Converter 1.0.1 decision; (3) optional: switch the main checkout's `origin` to HTTPS, and commit or discard its `site/i18n-batch1` work.
 - Next run: rank 20, OFL-02 Local PII & Contract Redactor: demand research in a new brief `docs/products/briefs/20-local-pii-contract-redactor.md` (none exists yet), unless the owner has decided OFL-11 first, in which case follow that decision.
 
-## 2027-01-01 06:11 (local) — top250-build — IN PROGRESS
-- Unit: rank 2 (local-ai-workbench): the 100% and 150% scale gates on the installed x64 and ARM64 test packages.
+## 2027-01-01 06:11 (local) — top250-build — DONE (PR and merge state below)
+- Overlap guard: no open PR; the newest entry on origin/main (39d4321) was DONE (2027-01-01 04:11). Detached worktree `.claude/wt-20270101-0611`, then branch `top250-build/2027-01-01-local-ai-workbench-scale`. The main checkout was not touched.
+- Unit: rank 2, Document Change Evidence (`local-ai-workbench`): the 100% and 150% scale and theme gates on the installed x64 and ARM64 test packages (the 02:12 entry's next action). Rank 1 stays `blocked: owner`. Ledger state unchanged: `existing app: gates open`.
+- Work (tests and docs only): `default-window.ps1` and `dpi-scale-gates.ps1` take `-AppUserModelId`.
+- Evidence: `msix-package.yml` run 53053678563 passes the five gates on both installed architectures; `ui-capture.yml` run 53053716303 passes them on the published x64 exe. A second capture run dispatched without the drive (53053681914) was cancelled.
+- Local checks: `foundry validate` (20 apps), tools/tests (49), `foundry check local-ai-workbench` (15 tests) pass; `foundry affected` lists only `local-ai-workbench`.
+- Not verified: the run screenshots were not inspected; Narrator, 200% scale, standard user, physical ARM64 PC, Store-signed package.
+- PR: https://github.com/RunLumi/windows-foundry/pull/169 (label `top250-build`). Merged by this run once every required check was green (merge commit). If this line is on main, the merge happened.
+- Store: `local-ai-workbench` is Live (1.0.0, per the tracker). Nothing built for the Store or submitted; Partner Center not opened.
+- Owner action needed: carried forward: (1) correct the prompt and ledger rule that say Partner Center enrollment is pending, and decide what `ready for review` means for a live app; (2) authorize or decline a Document Change Evidence 1.0.1 package; (3) the high-contrast label boxes; (4) Port Doctor 1.0.1 before 2027-01-08; (5) rank 1's items; (6) the OFL-11 hold decision (idea lane).
+- Next run: rank 2 again: `PRODUCT.md` says the newer strings are not localized; check that against the app's `Strings` folders and `docs/agents/localization.md`, and close the gap if it is real. Otherwise a standard-user variant of the outbound drive, following file-organizer's.
