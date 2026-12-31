@@ -2,7 +2,7 @@
   "schema_version": 1,
   "registry_name": "offline-first-product-ideas",
   "registry_owner": "windows-foundry",
-  "updated_at": "2026-12-19",
+  "updated_at": "2027-01-01",
   "source": {
     "type": "user-submitted",
     "captured_at": "2026-12-17",
@@ -330,7 +330,8 @@
       "related_work": [
         "OFL-08 (shares CSV import parsing, but serves analysts cleaning large tables, not monthly household budgeting)",
         "file-organizer / Invoice Inbox (business documents for bookkeepers; different buyer and job)",
-        "MAU reasoning and sources: ideas/WORKLOG.md entry 2026-12-19 15:14"
+        "MAU reasoning and sources: ideas/WORKLOG.md entry 2026-12-19 15:14",
+        "Actual Budget (external, free, MIT; Windows desktop app whose documentation covers bank-file import, rules and reconciliation; product pages read 2027-01-01, see docs/products/briefs/19-offline-budget-from-bank-exports.md, Product pages)"
       ],
       "next_test": "MAU check before any code: record Microsoft Store search results and visible review counts for 'budget' and 'personal finance' on 2 locales (en-US, de-DE); then test CSV import and auto-categorize on 5 real-shaped synthetic exports from different banks with 5 people who budget monthly.",
       "stop_condition": "Stop if Store search shows no reachable impressions path to >1,000 MAU (hypothesis: ~20k monthly impressions x 5% install x 30% month-2 retention), or if testers will not repeat the monthly import because bank exports are too inconsistent to categorize with under 10 minutes of review.",
