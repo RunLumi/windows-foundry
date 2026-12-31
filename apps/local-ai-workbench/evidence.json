@@ -91,6 +91,14 @@
       "date": "2026-12-30",
       "source": "PRODUCT.md#text-behind-the-labels-page-region-not-measured-2026-12-30",
       "public": false
+    },
+    {
+      "id": "text-behind-labels-installed-x64",
+      "result": "Installed x64 test package (1.0.0, then the 1.0.1 update, then uninstall): the text-background drive passed on head 963a828 (run 52878401141). Labels and title: 16.29:1 (High Contrast Black), 10.43:1 (White), 12.95:1 (#1), 21:1 (#2), the same as the published run. ARM64 installed not verified.",
+      "caveat": "GitHub's windows-2025 runner; test certificate, not the Store package; report only, not a gate; one line typed into Previous version; the description row is not measured where a box sits; the boxes decision is open; Narrator and 200% not measured; the ARM64 installed run stopped on the runner's first-run shell (see PRODUCT.md).",
+      "date": "2026-12-31",
+      "source": "PRODUCT.md#installed-package-text-behind-the-labels-2026-12-31",
+      "public": false
     }
   ]
 }
