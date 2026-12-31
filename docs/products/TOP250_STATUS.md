@@ -36,7 +36,7 @@ Counts on 2026-12-31: existing app: gates open 18 · overlap decision 150 · new
 | 16 | QuietBar Travel | Existing research | apps/deskbar | existing app: gates open | - | - |
 | 17 | Desktop Reset | Existing research | apps/desktop-organizer | existing app: gates open | - | - |
 | 18 | DuckDB-Powered Giant CSV & Parquet Cleaner | Prototype scaffold | apps/table-cleaner | existing app: gates open | scaffold only, commit 8c4c43d (idea lane) | - |
-| 19 | Offline Budget from Bank Exports | Intake research | - | new candidate: needs demand research | 2026-12-26: store search observations (idea lane) | [#124](https://github.com/RunLumi/windows-foundry/pull/124) |
+| 19 | Offline Budget from Bank Exports | Intake research | - | new candidate: needs demand research | 2027-01-01: demand brief, Store re-read, sources (idea lane) | pending |
 | 20 | Local PII & Contract Redactor | Intake research | - | new candidate: needs demand research | - | - |
 | 21 | Windows-Native Air-Gapped Meeting Recorder & Summarizer | Intake research | - | new candidate: needs demand research | - | - |
 | 22 | Local AI Agent Trace & Prompt-Eval Workbench | Intake research | - | new candidate: needs demand research | - | - |
