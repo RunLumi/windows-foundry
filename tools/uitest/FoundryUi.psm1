@@ -344,15 +344,17 @@ $script:Cleared = New-Object System.Collections.Generic.List[string]
 function Stop-FoundryForegroundBlocker {
   <# GitHub's windows-11-arm runner: after its sign-in page closed, a WWAHost process (the Web Account Manager host) kept the
      foreground with no top-level window to close (msix-package runs 52653466175 and 52654505667). Only on GitHub Actions, and
-     only when the foreground process is named WWAHost, this stops that process. Returns $true when it stopped one. #>
+     only when the foreground process is named WWAHost or SearchHost, this stops that process. SearchHost is the Search flyout,
+     which took the foreground in the installed ARM64 run 52877390199 (local-ai-workbench) and is started again on demand.
+     Returns $true when it stopped one. #>
   if (-not $env:GITHUB_ACTIONS) { return $false }
   $fgPid = [uint32]0
   [void][FoundryUi.Keys]::GetWindowThreadProcessId([FoundryUi.Keys]::GetForegroundWindow(), [ref]$fgPid)
   if (-not $fgPid) { return $false }
   $proc = Get-Process -Id $fgPid -ErrorAction SilentlyContinue
-  if (-not $proc -or $proc.ProcessName -ne 'WWAHost') { return $false }
+  if (-not $proc -or $proc.ProcessName -notin @('WWAHost', 'SearchHost')) { return $false }
   Stop-Process -Id $fgPid -Force -ErrorAction SilentlyContinue
-  $script:Cleared.Add("stopped WWAHost pid $fgPid")
+  $script:Cleared.Add("stopped $($proc.ProcessName) pid $fgPid")
   Start-Sleep -Seconds 2
   return $true
 }

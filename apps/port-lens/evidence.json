@@ -63,7 +63,7 @@
     {
       "id": "text-behind-labels-installed-package",
       "result": "The same text-behind-labels gates pass on the installed x64 and ARM64 test packages (all eight gates, 0 problems, in run 52841723811), with the same lowest ratio as the published exe: 5.27:1 (High Contrast White at 100%), none below 4.5:1. The published exe passes the same gates in ui-capture run 52841730338.",
-      "caveat": "Test packages signed by the test certificate on GitHub's Windows runner, not the Store package. Report only: the owner decides whether the boxes are wanted. The title in High Contrast #2 at 150% is not measured. The installed numbers are from the job log, not an artifact. Not measured: Narrator, 200% scale, the light theme. The live 1.0.0 package predates this test.",
+      "caveat": "Test packages signed by the test certificate on GitHub's Windows runner, not the Store package. Report only: the owner decides whether the boxes are wanted. The title in High Contrast #2 at 150% is not measured. Installed numbers: run 52841723811 artifacts, not only the job log. Not measured: Narrator, 200% scale, the light theme. The live 1.0.0 package predates this test.",
       "date": "2026-12-31",
       "source": "PRODUCT.md#text-behind-each-label-on-the-installed-test-packages-2026-12-31",
       "public": false

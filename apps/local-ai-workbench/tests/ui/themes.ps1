@@ -26,8 +26,10 @@ are in tools/uitest/FoundryContrast.psm1; the window and element geometry in too
 With -TextBackground (report only, never a problem) each high contrast mode also records, in its entry of themes.json, the text
 behind each element with text in the window: its box, the colour around it, the colour behind its text and their WCAG contrast
 ratio (Get-FoundryTextBackground), measured on the saved window image after one line is typed. text-background.ps1 writes the report.
+With -AppUserModelId (<PackageFamilyName>!App of an installed MSIX package) the app is activated through the shell, as
+Start-FoundryApp does in tools/uitest/FoundryUi.psm1. The installed-package run of text-background.ps1 passes it.
 
-Usage: pwsh -File themes.ps1 -Exe <LocalAiWorkbench.App.exe> [-Out <folder>] [-AllowSystemChanges] [-ScalePercent 100] [-TextBackground]
+Usage: pwsh -File themes.ps1 -Exe <LocalAiWorkbench.App.exe> [-AppUserModelId <PackageFamilyName>!App] [-Out <folder>] [-AllowSystemChanges] [-ScalePercent 100] [-TextBackground]
 Exit code 0 means every check passed; the summary is written to <Out>\themes.json.
 #>
 param(
@@ -36,7 +38,8 @@ param(
   [double]$MaxOffPalette = 0.005,
   [switch]$AllowSystemChanges,
   [ValidateRange(100, 300)][int]$ScalePercent = 100,
-  [switch]$TextBackground
+  [switch]$TextBackground,
+  [string]$AppUserModelId = ''
 )
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS -and -not $AllowSystemChanges) { throw 'This script switches Windows high contrast and the app theme on and off. Run it on GitHub Actions, or pass -AllowSystemChanges.' }
@@ -128,7 +131,7 @@ try {
         $before = Set-FoundryAppTheme -Theme $spec.Kind
         if (-not $themeChanged) { $themeBefore = $before; $themeChanged = $true }
       }
-      $app = Start-FoundryApp -Exe $Exe
+      $app = Start-FoundryApp -Exe $Exe -AppUserModelId $AppUserModelId
       try {
         Assert-FoundryForeground $app
         Start-Sleep -Milliseconds 800   # the first layout pass
