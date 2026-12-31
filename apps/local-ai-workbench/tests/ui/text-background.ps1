@@ -14,12 +14,16 @@ formula (Test-FoundryTextBackgroundSelfTest in tools/uitest/FoundryContrast.psm1
 when the self-test fails, when a themes.ps1 gate fails, or when a high contrast scheme has no measurement. A low ratio or a box
 behind text is a finding for the owner, not a failure. themes.ps1 changes the high contrast setting and the app theme and
 restores them, and the display mode is restored here. Nothing here changes the app.
+With -AppUserModelId (<PackageFamilyName>!App of an installed MSIX package) the app is activated through the shell, so it runs
+with its package identity. tools/msix-smoke.ps1 -Drive passes it, and msix-package.yml runs this drive on the installed x64 and
+ARM64 test packages (its drive input). Without it the drive launches -Exe, as ui-capture does.
 
-Usage: pwsh -File text-background.ps1 -Exe <LocalAiWorkbench.App.exe> [-Out <folder>] [-SelfTestOnly]
+Usage: pwsh -File text-background.ps1 -Exe <LocalAiWorkbench.App.exe> [-AppUserModelId <PackageFamilyName>!App] [-Out <folder>] [-SelfTestOnly]
 #>
 param(
   [Parameter(Mandatory)][string]$Exe,
   [string]$Out = $(if ($env:GITHUB_WORKSPACE) { Join-Path $env:GITHUB_WORKSPACE 'ui-capture\local-ai-workbench\text-background' } else { Join-Path ([IO.Path]::GetTempPath()) 'document-change-text-background' }),
+  [string]$AppUserModelId = '',
   [switch]$SelfTestOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -43,7 +47,8 @@ if ($SelfTestOnly) { Write-Host 'PASS: self-test only (no app, no display or hig
 $schemes = @('High Contrast Black', 'High Contrast White', 'High Contrast #1', 'High Contrast #2')
 $themesDir = Join-Path $Out 'themes'
 Invoke-FoundryAtDisplayScale -Width 1920 -Height 1080 -Percent 100 -ScriptBlock {
-  & pwsh -NoProfile -File (Join-Path $here 'themes.ps1') -Exe $Exe -Out $themesDir -ScalePercent 100 -TextBackground
+  $activation = if ($AppUserModelId) { @('-AppUserModelId', $AppUserModelId) } else { @() }
+  & pwsh -NoProfile -File (Join-Path $here 'themes.ps1') -Exe $Exe -Out $themesDir -ScalePercent 100 -TextBackground @activation
   if ($LASTEXITCODE -ne 0) { $failed.Add('themes.ps1 gates') }
 }
 
