@@ -5,7 +5,8 @@
 # Limits (state them with any result): a connection that opens and closes within one poll interval can be missed; a
 # connection is attributed only to a process that is watched (Watch-FoundryProcess), so a connection that closes before
 # the process is watched is not seen; DNS lookups run in the Windows DNS Client service, not in the app; child processes
-# are not watched. The watcher does not block the network.
+# are not watched. The watcher does not block the network. Watch-FoundryAllProcesses records every process instead, for an
+# app that the shell starts.
 #
 # Import with: Import-Module (Join-Path $repo 'tools/uitest/FoundryNetwork.psm1') -Force
 Set-StrictMode -Version Latest
@@ -33,6 +34,7 @@ namespace FoundryNet {
     static readonly string[] States = { "", "CLOSED", "LISTEN", "SYN_SENT", "SYN_RCVD", "ESTABLISHED", "FIN_WAIT1", "FIN_WAIT2", "CLOSE_WAIT", "CLOSING", "LAST_ACK", "TIME_WAIT", "DELETE_TCB" };
 
     public static readonly ConcurrentDictionary<int, byte> Pids = new ConcurrentDictionary<int, byte>();
+    public static volatile bool All;
     static readonly ConcurrentDictionary<string, WatchedSocket> seen = new ConcurrentDictionary<string, WatchedSocket>();
     static volatile bool running;
     static Thread thread;
@@ -79,7 +81,7 @@ namespace FoundryNet {
     }
 
     static void Add(string protocol, int pid, string localAddress, int localPort, string remoteAddress, int remotePort, string state) {
-      if (!Pids.ContainsKey(pid)) return;
+      if (!All && !Pids.ContainsKey(pid)) return;
       string local = (localAddress.Contains(":") ? "[" + localAddress + "]" : localAddress) + ":" + localPort;
       string remote = remoteAddress == null ? "*" : (remoteAddress.Contains(":") ? "[" + remoteAddress + "]" : remoteAddress) + ":" + remotePort;
       string key = protocol + "|" + pid + "|" + local + "|" + remote;
@@ -124,9 +126,16 @@ function Watch-FoundryProcess {
   [FoundryNet.SocketWatcher]::Pids[$Id] = 0
 }
 
+function Watch-FoundryAllProcesses {
+  <# Records the sockets of every process until Stop-FoundrySocketWatch. For an app whose process id is known only after it
+     has started (a shell-activated MSIX package): start this before the launch, then ask Get-FoundrySockets for the app's id. #>
+  [FoundryNet.SocketWatcher]::All = $true
+}
+
 function Stop-FoundrySocketWatch {
   <# Stops the poller and throws if it failed, so a failed watch is never reported as "no traffic". #>
   [FoundryNet.SocketWatcher]::Stop()
+  [FoundryNet.SocketWatcher]::All = $false
   if ([FoundryNet.SocketWatcher]::Error) { throw "The socket watcher failed: $([FoundryNet.SocketWatcher]::Error)" }
 }
 
@@ -153,4 +162,4 @@ function Get-FoundryWatchStats {
   }
 }
 
-Export-ModuleMember -Function Start-FoundrySocketWatch, Watch-FoundryProcess, Unwatch-FoundryProcess, Stop-FoundrySocketWatch, Get-FoundrySockets, Get-FoundryWatchStats
+Export-ModuleMember -Function Start-FoundrySocketWatch, Watch-FoundryProcess, Watch-FoundryAllProcesses, Unwatch-FoundryProcess, Stop-FoundrySocketWatch, Get-FoundrySockets, Get-FoundryWatchStats

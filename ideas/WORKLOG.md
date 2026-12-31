@@ -1363,3 +1363,6 @@ Entry format:
 - Finding: the scheduled prompt and the ledger's rules still say that Partner Center enrollment is pending and blocks every row. The tracker shows 16 live apps, identity files, and a 1.0.1 update submitted on 2026-12-31. The prompt, `docs/automation/top-250-build-loop.md` and the ledger rule need the owner's correction; this run did not change them.
 - Owner action needed: (1) that correction, with a decision on what `ready for review` means for an app that is already live; (2) whether to authorize a Document Change Evidence 1.0.1 package with the fixes; (3) the label boxes in high contrast (Port Doctor, Document Change Evidence, Command Doctor); (4) Port Doctor 1.0.1 before its files expire on 2027-01-08; (5) rank 1's items above.
 - Next run: rank 2 again: the outbound-traffic drive (`tests/ui/outbound-traffic.ps1`) on the installed x64 and ARM64 test packages, which PRODUCT.md lists as not verified. Check first that it takes `-AppUserModelId`.
+
+## 2027-01-01 02:12 (local) — top250-build — IN PROGRESS
+- Unit: rank 2, Document Change Evidence (`local-ai-workbench`): the outbound-traffic drive on the installed x64 and ARM64 test packages.
