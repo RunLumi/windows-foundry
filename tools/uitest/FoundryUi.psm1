@@ -263,6 +263,7 @@ Add-Type -Namespace FoundryUi -Name Keys -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder className, int maxCount);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder text, int maxCount);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+[DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int command);
 [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
 [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT point);
@@ -370,6 +371,22 @@ function Close-FoundryShellFlyout {
   return $true
 }
 
+function Hide-FoundryRunnerConsole {
+  <# GitHub's windows-11-arm runner opens a console window titled "C:\Windows\system32\wsl.exe" some time after sign-in. It kept
+     the foreground through 20 activations and covered the app's caption (msix-package run 53012938571, 2026-12-31). Only on
+     GitHub Actions, and only while a window with exactly that title holds the foreground, this minimizes it. It sends no key
+     and stops no process; other consoles, such as the runner agent's, are left alone. Returns $true when it asked. #>
+  if (-not $env:GITHUB_ACTIONS) { return $false }
+  $hwnd = [FoundryUi.Keys]::GetForegroundWindow()
+  $title = New-Object System.Text.StringBuilder 512
+  [void][FoundryUi.Keys]::GetWindowText($hwnd, $title, 512)
+  if ($title.ToString() -ne (Join-Path $env:SystemRoot 'system32\wsl.exe')) { return $false }
+  [void][FoundryUi.Keys]::ShowWindowAsync($hwnd, 6)   # SW_MINIMIZE
+  Add-FoundryCleared "minimized the runner's console window '$title'"
+  Start-Sleep -Milliseconds 500
+  return $true
+}
+
 function Stop-FoundryForegroundBlocker {
   <# GitHub's windows-11-arm runner: after its sign-in page closed, a WWAHost process (the Web Account Manager host) kept the
      foreground with no top-level window to close (msix-package runs 52653466175 and 52654505667). Only on GitHub Actions, and
@@ -435,13 +452,14 @@ function Assert-FoundryForeground {
   $hwnd = [IntPtr]$App.Window.Current.NativeWindowHandle
   if (Test-FoundryInFront $App $hwnd) { return }
   # A first-run sign-in page on the ARM64 runner can hold the foreground: close it, then try once more.
-  # GitHub's ARM64 runner: a first-run sign-in page, then the WWAHost process behind it, then the Search flyout and the Start menu, can
-  # keep the foreground one after the other. Clear each, then try again; at most four rounds, so a new blocker cannot loop for ever.
+  # GitHub's ARM64 runner: a first-run sign-in page, then the WWAHost process behind it, then the Search flyout and the Start menu, or a
+  # console window of the image, can keep the foreground one after the other. Clear each, then try again; at most four rounds, so a new blocker cannot loop for ever.
   if ((Close-FoundryFirstRunWindow) -gt 0) { if (Test-FoundryInFront $App $hwnd) { return } }
   for ($round = 0; $round -lt 4; $round++) {
     $acted = $false
     if (Close-FoundryShellFlyout) { $acted = $true; if (Test-FoundryInFront $App $hwnd) { return } }
     if (Stop-FoundryForegroundBlocker) { $acted = $true; if (Test-FoundryInFront $App $hwnd) { return } }
+    if (Hide-FoundryRunnerConsole) { $acted = $true; if (Test-FoundryInFront $App $hwnd) { return } }
     if (-not $acted) { break }
   }
   if (Invoke-FoundryCaptionClick $App $hwnd) { if (Test-FoundryInFront $App $hwnd) { return } }
