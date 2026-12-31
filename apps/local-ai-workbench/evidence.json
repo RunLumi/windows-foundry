@@ -107,6 +107,14 @@
       "date": "2027-01-01",
       "source": "PRODUCT.md#installed-packages-x64-and-arm64-keyboard-and-text-behind-the-labels-2027-01-01",
       "public": false
+    },
+    {
+      "id": "outbound-silent-installed-x64-arm64",
+      "result": "Installed x64 and ARM64 test packages, silent build: the app owned 0 sockets through a comparison, 5 s idle and close; 2 material changes reported; positive control seen (run 53023295445, head fc32903).",
+      "caveat": "GitHub virtual runners; test certificate, not the Store package; one flow, pasted plain text, one launch; no standard user; connections shorter than one poll (mean 14 to 16 ms) can be missed; DNS is not attributed to the app.",
+      "date": "2027-01-01",
+      "source": "PRODUCT.md#outbound-traffic-on-the-installed-packages-x64-and-arm64-2027-01-01",
+      "public": false
     }
   ]
 }

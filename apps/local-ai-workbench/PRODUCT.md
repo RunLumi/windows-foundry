@@ -197,7 +197,7 @@ The shared helper's region rule changed in `tools/uitest/FoundryContrast.psm1` (
 **Verified** on GitHub's `windows-2025` (x64) and `windows-11-arm` (ARM64) runners, run [53015152369](https://github.com/RunLumi/windows-foundry/actions/runs/53015152369) on head f12835c. The ARM64 job ran twice on the same packages and passed both times.
 - Keyboard-only core task: passes on both packages. Launch focus is on Previous version; the Tab order is the same closed loop as on the published exe, forward and back; the typed versions compare to 2 material changes with both changed words named; Settings opens and closes with focus back on Settings; no control lacks a name; the app closes.
 - Text behind the labels: all six `themes.ps1` modes pass. The labels and the title measure 16.29:1 (High Contrast Black), 10.43:1 (White), 12.95:1 (#1) and 21:1 (#2) on both packages, the same as the published exe. No measured element is below 4.5:1. The description row is not measured where a box sits, as before.
-- Install, the in-place update to 1.0.1 and uninstall pass on both.
+- Install, the in-place update from test version 0.1.0 to 0.1.1 and uninstall pass on both.
 - The published x64 exe still passes both drives (runs [53011285118](https://github.com/RunLumi/windows-foundry/actions/runs/53011285118) and [53015157046](https://github.com/RunLumi/windows-foundry/actions/runs/53015157046)).
 
 **What had blocked ARM64.** Windows shell windows on the runner image took the foreground; it was not an app defect. The shared helper now sends Escape to an open Search flyout or Start menu, and prints each recovery. In all three ARM64 runs that print them, a first-run window, then WWAHost, then the Search flyout were cleared before the first key.
@@ -207,3 +207,13 @@ The shared helper's region rule changed in `tools/uitest/FoundryContrast.psm1` (
 **Focus-loss drill:** on CI the keyboard drive lets the taskbar take the foreground once and must return to Previous version; it does on all three builds. A focus loss to another program is listed in `focusLeftApp` and recovered. Focus that no program holds, or that is on the wrong control, still fails.
 
 **Not verified:** Narrator; 200% scale; the 150% gates on the installed packages; a standard user; an enabled usage switch in the flyout (the test build has no telemetry values); a physical ARM64 PC; the Store-signed package. The live Store version (1.0.0) predates the focus and window-size fixes; a new package needs the owner's authorization.
+
+## Outbound traffic on the installed packages, x64 and ARM64 (2027-01-01)
+`tests/ui/outbound-traffic.ps1` now takes `-AppUserModelId`, so `msix-package.yml` runs the silent-build check against the installed test packages. The shared watcher (`tools/uitest/FoundryNetwork.psm1`) gains `Watch-FoundryAllProcesses`: a shell-activated package has no process id before it starts, so every process is recorded from before the launch and the app's own sockets are kept. The positive control uses the same mode. Tests only; no app code changed.
+
+**Verified** on GitHub's runners, head fc32903, same flow as 2026-12-26 (paste two versions, Compare clauses, idle 5 seconds, close):
+- Installed x64 and ARM64 test packages (`windows-2025` and `windows-11-arm`), run [53023295445](https://github.com/RunLumi/windows-foundry/actions/runs/53023295445): the app owned **0 sockets** on both, the report showed 2 material changes and named the new words, and the positive control was seen. Watcher: 531 polls, mean interval 13.72 ms (x64); 481 polls, 16.01 ms (ARM64). Install, the in-place update from test version 0.1.0 to 0.1.1 and uninstall pass.
+- Published x64 exe, silent build, run [53023823197](https://github.com/RunLumi/windows-foundry/actions/runs/53023823197): 0 sockets (477 polls, 13.69 ms).
+- Published x64 release candidate (loopback test endpoint), which runs the same script, run [53023303958](https://github.com/RunLumi/windows-foundry/actions/runs/53023303958): one socket, to the test endpoint; 2 batches, 4 events, one install id; all checks pass.
+
+**Not verified:** a standard user; the Store-signed package; a physical PC; a release-candidate check on an installed package (test packages carry no telemetry values); real contracts or PDFs; longer sessions; connections shorter than one poll. DNS lookups run in the Windows DNS Client service and are not attributed to the app.

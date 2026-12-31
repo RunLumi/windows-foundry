@@ -3,8 +3,11 @@ Store listing claim check (apps/local-ai-workbench/store/listing.json: "The text
 own line: "Your documents stay on this PC."). This drive checks the claim for the app's own process, with a build that has no
 telemetry values, which must be silent: it opens no socket at all.
 
-Drives the published exe (-Exe, as tools/uitest/capture.ps1 passes it) through UI Automation and records every TCP connection
-and UDP endpoint that the app's process owns, from its launch until it has closed. The watcher is tools/uitest/FoundryNetwork.psm1
+Drives the published exe (-Exe, as tools/uitest/capture.ps1 passes it), or with -AppUserModelId the app of an installed MSIX
+package (tools/msix-smoke.ps1 -Drive passes it), through UI Automation and records every TCP connection and UDP endpoint
+that the app's process owns, from its launch until it has closed. The watcher records every process from before the launch
+(a shell-activated package has no process id before it starts) and the drive keeps the app's own.
+The watcher is tools/uitest/FoundryNetwork.psm1
 (Windows IP Helper tables; no admin rights).
 
 Flow, every step through the app's window:
@@ -20,15 +23,17 @@ Checks (exit 0 only if all of them pass):
     drive (outbound-release-candidate.ps1) passes 127.0.0.1 and checks its own test port.
 
 Limits (state them with any result): a connection that opens and closes within one 5 ms poll can be missed; a connection is
-attributed only to a watched process, and this script watches the app from the moment it starts it; DNS lookups run in the
+attributed by the process id that owns it, and only the app's main process is kept; DNS lookups run in the
 Windows DNS Client service, not in the app; child processes are not watched; this does not block the network.
 
 Writes <Out>\outbound-traffic.json (default: a folder under %TEMP%) and prints the same facts to the log. Exit code 0 means
 every check passed.
-Usage: powershell -File outbound-traffic.ps1 -Exe <LocalAiWorkbench.App.exe> [-AllowRemote 127.0.0.1] [-Out <folder>]
+Usage: powershell -File outbound-traffic.ps1 -Exe <LocalAiWorkbench.App.exe> [-AppUserModelId <PackageFamilyName>!App]
+       [-AllowRemote 127.0.0.1] [-Out <folder>]
 #>
 param(
   [Parameter(Mandatory)][string]$Exe,
+  [string]$AppUserModelId = '',
   [string[]]$AllowRemote = @(),
   [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) 'document-change-traffic')
 )
@@ -37,7 +42,7 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
 Import-Module (Join-Path $repo 'tools\uitest\FoundryUi.psm1') -Force
 Import-Module (Join-Path $repo 'tools\uitest\FoundryNetwork.psm1') -Force
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
-$Exe = (Resolve-Path $Exe).Path
+if (-not $AppUserModelId) { $Exe = (Resolve-Path $Exe).Path }
 
 $previous = @'
 1. Services. The Provider shall deliver the Services described in Schedule A.
@@ -51,11 +56,13 @@ $revised = @'
 '@
 
 $problems = New-Object System.Collections.Generic.List[string]
-$summary = [ordered]@{ exe = $Exe; allowRemote = @($AllowRemote) }
+$summary = [ordered]@{ exe = $Exe; appUserModelId = $AppUserModelId; arch = $env:PROCESSOR_ARCHITECTURE; allowRemote = @($AllowRemote) }
 
 # Positive control: a loopback connection owned by this script must be seen by the watcher.
 Start-FoundrySocketWatch -IntervalMs 5
-Watch-FoundryProcess -Id $PID
+# Every process is recorded from here on, so the app's first connections are seen however it is started. The control uses
+# the same mode, so it also proves it.
+Watch-FoundryAllProcesses
 $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
 $listener.Start()
 $controlPort = ([Net.IPEndPoint]$listener.LocalEndpoint).Port
@@ -70,20 +77,8 @@ $listener.Stop()
 $summary['positiveControl'] = ($control.Count -gt 0)
 if ($control.Count -eq 0) { throw 'The positive control was not seen: the socket watcher cannot be trusted for this run.' }
 
-# The app: launched by this script, so the watcher has its process id from the first moment.
-$process = Start-Process -FilePath $Exe -PassThru
-Watch-FoundryProcess -Id $process.Id
-$window = $null
-$clock = [Diagnostics.Stopwatch]::StartNew()
-while (-not $window -and $clock.Elapsed.TotalSeconds -lt 30) {
-  if ($process.HasExited) { throw "The app exited during startup with code $($process.ExitCode)." }
-  Start-Sleep -Milliseconds 100
-  $window = [Windows.Automation.AutomationElement]::RootElement.FindFirst(
-    [Windows.Automation.TreeScope]::Children,
-    [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id))
-}
-if (-not $window) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue; throw 'No window within 30 seconds.' }
-$app = [pscustomobject]@{ Process = $process; Window = $window }
+$app = Start-FoundryApp -Exe $Exe -AppUserModelId $AppUserModelId
+$process = $app.Process
 
 try {
   Maximize-FoundryWindow -App $app
