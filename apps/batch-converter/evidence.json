@@ -11,6 +11,14 @@
       "date": "2026-12-19",
       "source": "PRODUCT.md",
       "public": true
+    },
+    {
+      "id": "keyboard-only-core-task",
+      "result": "The keyboard-only core task passes on the published x64 build: Tab order both ways, a 120-photo batch started and cancelled from the keyboard with focus kept on Convert batch, and named controls. Passes after the focus fixes listed in PRODUCT.md.",
+      "caveat": "Synthetic photos; one runner at 96 dpi; no Narrator, no 150% or 200% scale, no dark or high contrast; the live 1.0.0 package predates the fixes.",
+      "date": "2026-12-31",
+      "source": "PRODUCT.md",
+      "public": false
     }
   ]
 }
