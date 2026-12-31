@@ -68,13 +68,25 @@ function Get-StopKey($Focus) {
 }
 
 function Add-Stop([string]$Step, $App) {
-  $f = Get-FoundryFocus $App
+  $f = Get-AppFocus $App $Step
   $stops.Add([pscustomobject]@{ step = $Step; id = $f.AutomationId; name = $f.Name; type = $f.Type; enabled = $f.Enabled; inApp = $f.InApp })
   return $f
 }
 
 function Test-Wanted($Focus, [string]$Id) {
   return ($Focus.InApp -and $Focus.AutomationId -eq $Id)
+}
+
+# The focus now, for a step. When another process holds it, the drive brings the app back with no key sent, lists the loss
+# in focusLeftApp and reads the focus again. A window that opened between two presses took focus in two installed ARM64
+# gates on 2026-12-31 (msix-package run 52973672751, wsl.exe): the Tab order and the batch check failed on it. Focus inside
+# the app is returned unchanged, so a focus move by the app is still a failure.
+function Get-AppFocus($App, [string]$Step) {
+  $f = Get-FoundryFocus $App
+  if ($f.InApp) { return $f }
+  $focusLeft.Add([pscustomobject]@{ step = $Step; process = $f.ProcessName; type = $f.Type; name = $f.Name })
+  Write-Trace "focus left the app at '$Step': $($f.ProcessName) $($f.Type) '$($f.Name)'"
+  return (Restore-FoundryFocus $App)
 }
 
 # Presses Tab until focus is on the wanted control (an AutomationId). Throws when it is not reached.
@@ -98,7 +110,7 @@ function Reach-Stop($App, [string]$Step, [string]$Id, [int]$MaxPresses = 12) {
 function Wait-Focus($App, [string]$Id, [int]$TimeoutMs = 3000) {
   $clock = [Diagnostics.Stopwatch]::StartNew()
   do {
-    $f = Get-FoundryFocus $App
+    $f = Get-AppFocus $App "waiting for $Id"
     if ($f.AutomationId -eq $Id) { return $f }
     Start-Sleep -Milliseconds 100
   } while ($clock.ElapsedMilliseconds -lt $TimeoutMs)
@@ -109,7 +121,7 @@ function Wait-FlyoutFocus($App, [int]$TimeoutMs = 3000) {
   # Focus inside the flyout: the usage switch when it takes focus, otherwise the privacy link.
   $clock = [Diagnostics.Stopwatch]::StartNew()
   do {
-    $f = Get-FoundryFocus $App
+    $f = Get-AppFocus $App 'waiting for the Settings flyout'
     if ($f.AutomationId -eq 'ShareUsageToggle' -or $f.Name -eq 'Privacy policy') { return $f }
     Start-Sleep -Milliseconds 100
   } while ($clock.ElapsedMilliseconds -lt $TimeoutMs)
@@ -206,7 +218,7 @@ try {
   $clock = [Diagnostics.Stopwatch]::StartNew()
   do {
     Start-Sleep -Milliseconds 250
-    $f = Get-FoundryFocus $app
+    $f = Get-AppFocus $app 'while the batch runs'
     if (-not (Test-Wanted $f 'Run') -and -not $duringLoss) { $duringLoss = "'$($f.Name)' ($($f.AutomationId); in app: $($f.InApp))" }
     $status = [string](Get-FoundryValue $app 'Status')
   } while (-not ($status -match '^\d+ passed, \d+ failed') -and $clock.Elapsed.TotalSeconds -lt 180)
@@ -237,7 +249,7 @@ try {
     $null = Reach-Stop $app 'back to Convert batch' 'Run' 3
     Send-FoundryKey $app Enter -SettleMs 100
     Send-FoundryKey $app Tab -SettleMs 150
-    $during = Get-FoundryFocus $app
+    $during = Get-AppFocus $app 'Tab during the batch'
     $summary['focusAfterTabDuringBatch'] = "$($during.Name) ($($during.AutomationId))"
     if (-not (Test-Wanted $during 'Cancel')) {
       throw "Tab while the batch runs did not reach Cancel: focus is on '$($during.Name)' ($($during.AutomationId)); the batch may have ended first"
