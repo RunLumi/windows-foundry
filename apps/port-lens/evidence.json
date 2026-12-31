@@ -55,7 +55,7 @@
     {
       "id": "text-behind-labels-high-contrast",
       "result": "Every label the helper measures in the four high contrast schemes (100% on 1024 x 768 and 150% on 1920 x 1080, three states of the core task) is at least 5.27:1 against the colour behind it; none is below 4.5:1 (253 element-states). The labels sit on a box in High Contrast Black, White and #1.",
-      "caveat": "GitHub's Windows runner only, on the published x64 build of main (not the live 1.0.0 package or the Store package). Report only: the owner decides whether the boxes are wanted. One title in High Contrast #2 at 150% is not measured (a helper limit with large glyphs). Not measured: the installed package, ARM64, Narrator, 200% scale and the light theme.",
+      "caveat": "GitHub's Windows runner only, on the published x64 build of main (not the live 1.0.0 package or the Store package). Report only: the owner decides whether the boxes are wanted. The title in High Contrast #2 at 150% was not measured before the helper fix of 2026-12-31 (see the next entry). Not measured: the installed package, ARM64, Narrator, 200% scale and the light theme.",
       "date": "2026-12-31",
       "source": "PRODUCT.md#text-behind-each-label-in-the-high-contrast-schemes-2026-12-31",
       "public": false
@@ -63,9 +63,17 @@
     {
       "id": "text-behind-labels-installed-package",
       "result": "The same text-behind-labels gates pass on the installed x64 and ARM64 test packages (all eight gates, 0 problems, in run 52841723811), with the same lowest ratio as the published exe: 5.27:1 (High Contrast White at 100%), none below 4.5:1. The published exe passes the same gates in ui-capture run 52841730338.",
-      "caveat": "Test packages signed by the test certificate on GitHub's Windows runner, not the Store package. Report only: the owner decides whether the boxes are wanted. The title in High Contrast #2 at 150% is not measured. Installed numbers: run 52841723811 artifacts, not only the job log. Not measured: Narrator, 200% scale, the light theme. The live 1.0.0 package predates this test.",
+      "caveat": "Test-signed packages on GitHub's Windows runner, not the Store package. Report only: the owner decides whether the boxes are wanted. The title in High Contrast #2 at 150% was not measured here (fixed on the published exe on 2026-12-31). Installed numbers: run 52841723811 artifacts. Not measured: Narrator, 200% scale, the light theme.",
       "date": "2026-12-31",
       "source": "PRODUCT.md#text-behind-each-label-on-the-installed-test-packages-2026-12-31",
+      "public": false
+    },
+    {
+      "id": "text-title-high-contrast-2-150",
+      "result": "The title 'Port Doctor' in High Contrast #2 at 150% is measured in all three states of the core task: white text on black, 21:1 (run 52939810253, ui-capture with the text-background drive, head 27055a1). Before the helper fix it was a region and not measured. The eight gates pass; 182 labels with a fixed name read the same as in run 52800720863.",
+      "caveat": "Test tooling change (the shared helper's region rule), not app code. GitHub's Windows runner only, on the published x64 build of the branch head, not the live 1.0.0 package or the Store package. The installed packages were not re-run with the fix. Report only: the owner decides whether the boxes are wanted. Not measured: Narrator, 200% scale and the light theme.",
+      "date": "2026-12-31",
+      "source": "PRODUCT.md#large-title-in-high-contrast-2-measured-2026-12-31",
       "public": false
     }
   ]

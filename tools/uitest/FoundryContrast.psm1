@@ -169,8 +169,10 @@ public static int[] InkBox(byte[] p, int width, int height, int l, int t, int r,
   return new int[] { minX, minY, maxX + 1, maxY + 1, count };
 }
 
-// Regions: the colours, other than bg, whose pixels lie mostly in blobs (4-connected runs of one colour) of at least minBlob
-// pixels inside the rectangle l,t to r,b. A glyph is a small blob; a page gap or an unglyphed area is a large one. Returns
+// Regions: the colours, other than bg, that make up a page area inside the rectangle l,t to r,b. A colour is one when solid
+// blobs (4-connected runs of one colour that fill at least nine tenths of their bounding box) of at least minBlob pixels cover
+// half of its pixels, or when one or two blobs of at least minBlob pixels do. A page gap, a box or an irregular page area is
+// that. Large text is many glyph blobs, so it is not a region. Returns
 // {colour, pixels in large blobs, pixels of the colour} for each region, largest first (an empty array when there is none).
 public static int[] LargeBlobs(byte[] p, int width, int height, int l, int t, int r, int b, int bg, int minBlob) {
   l = Math.Max(0, l); t = Math.Max(0, t); r = Math.Min(width, r); b = Math.Min(height, b);
@@ -183,14 +185,20 @@ public static int[] LargeBlobs(byte[] p, int width, int height, int l, int t, in
   var stack = new int[w * h];
   var total = new System.Collections.Generic.Dictionary<int, int>();
   var large = new System.Collections.Generic.Dictionary<int, int>();
+  var solid = new System.Collections.Generic.Dictionary<int, int>();
+  var count = new System.Collections.Generic.Dictionary<int, int>();
   for (int start = 0; start < w * h; start++) {
     if (seen[start]) continue;
     int c = colour[start];
-    int sp = 0, size = 0;
+    int sp = 0, size = 0, minX = w, maxX = -1, minY = h, maxY = -1;
     stack[sp++] = start; seen[start] = true;
     while (sp > 0) {
       int q = stack[--sp]; size++;
       int qx = q % w, qy = q / w, n;
+      if (qx < minX) minX = qx;
+      if (qx > maxX) maxX = qx;
+      if (qy < minY) minY = qy;
+      if (qy > maxY) maxY = qy;
       if (qx > 0 && !seen[n = q - 1] && colour[n] == c) { seen[n] = true; stack[sp++] = n; }
       if (qx < w - 1 && !seen[n = q + 1] && colour[n] == c) { seen[n] = true; stack[sp++] = n; }
       if (qy > 0 && !seen[n = q - w] && colour[n] == c) { seen[n] = true; stack[sp++] = n; }
@@ -198,13 +206,19 @@ public static int[] LargeBlobs(byte[] p, int width, int height, int l, int t, in
     }
     int k;
     total.TryGetValue(c, out k); total[c] = k + size;
-    if (size >= minBlob) { large.TryGetValue(c, out k); large[c] = k + size; }
+    if (size < minBlob) continue;
+    large.TryGetValue(c, out k); large[c] = k + size;
+    count.TryGetValue(c, out k); count[c] = k + 1;
+    int box = (maxX - minX + 1) * (maxY - minY + 1);
+    if (size * 10 >= box * 9) { solid.TryGetValue(c, out k); solid[c] = k + size; }
   }
   var found = new System.Collections.Generic.List<int[]>();
   foreach (var kv in total) {
     if (kv.Key == bg) continue;
-    int lg; large.TryGetValue(kv.Key, out lg);
-    if (lg >= minBlob && lg * 2 >= kv.Value) found.Add(new int[] { kv.Key, lg, kv.Value });
+    int lg, sol, n;
+    large.TryGetValue(kv.Key, out lg); solid.TryGetValue(kv.Key, out sol); count.TryGetValue(kv.Key, out n);
+    bool page = (sol > 0 && sol * 2 >= kv.Value) || (n >= 1 && n <= 2 && lg * 2 >= kv.Value);
+    if (page) found.Add(new int[] { kv.Key, lg, kv.Value });
   }
   found.Sort((u, v) => v[1].CompareTo(u[1]));
   var flat = new int[found.Count * 3];
@@ -384,8 +398,10 @@ function Get-FoundryTextBackground {
      edge of the box. Ink is the smallest box around the pixels in the element's box that differ from Surround by more than
      InkTolerance: the text, and any box or page area behind it that differs from Surround, with the empty space left out.
      Background is the most common colour inside Ink, the colour the text sits on, with BackgroundShare, its share of Ink.
-     Region is a colour, other than Background, whose pixels lie mostly in blobs (4-connected runs of one colour) of at least
-     2% of Ink's pixels and at least 100: a page gap or other unglyphed area inside the element, which glyphs do not make.
+     Region is a colour, other than Background, that makes up a page area inside the element: solid blobs (4-connected runs of
+     one colour that fill at least nine tenths of their bounding box) of at least 2% of Ink's pixels and at least 100 cover half
+     its pixels, or one or two blobs of that size do. A page gap, a box or an irregular page area is that. Large text is many
+     glyph blobs, so it is measured; a text of one or two large glyphs can read as a region.
      RegionPixels counts them. When there is a region, the element is not measured: Text and Ratio are null, because the
      helper cannot tell its text from the region. Otherwise Text is the most common colour inside Ink that differs from
      Background by more than TextTolerance (RGB distance), with TextPixels, how many pixels have it, and Ratio is the WCAG
@@ -393,8 +409,8 @@ function Get-FoundryTextBackground {
      RingShare its share in that colour. Left to Bottom are Ink's bounds. Source is copied from the element when it has one.
      Report only: nothing here decides pass or fail. Width and Height are the PNG's size in pixels. Known limits: when glyphs
      cover half of Ink or more, Background reads as the text colour; when an element's border is split between two colours,
-     Surround and Ink can be wrong; a region made of glyph blobs is not detected, and a page gap split into small pieces is
-     not either. #>
+     Surround and Ink can be wrong; a page area split into three or more pieces that are not solid, and a page gap split into
+     small pieces, are not detected. #>
   param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][int]$Width, [Parameter(Mandatory)][int]$Height,
     [Parameter(Mandatory)][AllowEmptyCollection()]$Texts, [int]$Margin = 4, [double]$InkTolerance = 24.0, [double]$TextTolerance = 24.0)
   $pixels = Read-FoundryPixels -Path $Path
@@ -446,13 +462,17 @@ function Get-FoundryTextBackground {
 
 function Test-FoundryTextBackgroundSelfTest {
   <# A self-test of Get-FoundryTextBackground on a synthetic PNG written to Path (its folder must exist). The image is 200 x 100:
-     a black page with a gray box (10..109 x 10..59) and three element boxes, each with two white 40 x 1 strokes. 'on box' is
+     a black page with a gray box (10..109 x 10..59) and three element boxes, each with two white 40 x 1 strokes, a title and a comb. 'on box' is
      30..89 x 30..39, on the box (strokes at rows 33 and 37). 'on window' is 30..89 x 80..89, on the page (strokes at rows 83 and
      87). 'box and page' is 30..89 x 40..61: rows 40 to 59 are on the box and rows 60 and 61 are black page below it (strokes at
      rows 43 and 47). Expected: gray #808080 behind white text at 3.95:1 on the box, with 80 text pixels; black behind white at
      21:1 on the window, with 80 text pixels; and gray behind a black region, #000000 with 120 pixels, which is not measured (no
-     Text and no Ratio): the page area between the text and the box is not text. Returns Problems (empty when the helper gives
-     the expected values) and Rows (what it gave). #>
+     Text and no Ratio): the page area between the text and the box is not text. 'title' is 115..194 x 66..95: three white rings
+     (5 px strokes, 21 px across), glyph-like blobs larger than the 100 px floor that are not solid, so they are not a region:
+     white on black at 21:1, with its text measured. 'comb page' is 12..103 x 12..27: a black comb in the gray box (a 2-row bar
+     with eight 2 px teeth), one blob of 248 px that fills 41% of its box: a page area, so a region, though not solid. Returns
+     Problems (empty when the helper gives the expected values) and Rows
+     (what it gave). #>
   param([Parameter(Mandatory)][string]$Path)
   Add-Type -AssemblyName System.Drawing
   $bmp = [Drawing.Bitmap]::new(200, 100, [Drawing.Imaging.PixelFormat]::Format32bppArgb)
@@ -463,17 +483,29 @@ function Test-FoundryTextBackgroundSelfTest {
     $white = [Drawing.SolidBrush]::new([Drawing.Color]::White)
     $g.FillRectangle($gray, 10, 10, 100, 50)
     foreach ($y in 33, 37, 43, 47, 83, 87) { $g.FillRectangle($white, 40, $y, 40, 1) }
+    # 'title': three white rings, glyph-like blobs larger than the 100 px floor and not solid (a glyph has holes).
+    $ring = [Drawing.Pen]::new([Drawing.Color]::White, 5)
+    $g.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::None
+    foreach ($x in 120, 146, 172) { $g.DrawEllipse($ring, $x, 70, 16, 16) }
+    # 'comb page': a black comb inside the gray box, one blob of 248 px that fills 41% of its box: a page area, not solid.
+    $black = [Drawing.SolidBrush]::new([Drawing.Color]::Black)
+    $g.FillRectangle($black, 15, 15, 76, 2)
+    foreach ($x in 15, 25, 35, 45, 55, 65, 75, 85) { $g.FillRectangle($black, $x, 17, 2, 6) }
     $bmp.Save($Path, [Drawing.Imaging.ImageFormat]::Png)
   } finally { $g.Dispose(); $bmp.Dispose() }
   $rows = @(Get-FoundryTextBackground -Path $Path -Width 200 -Height 100 -Texts @(
       [pscustomobject]@{ Name = 'on box'; Left = 30; Top = 30; Right = 90; Bottom = 40 }
       [pscustomobject]@{ Name = 'on window'; Left = 30; Top = 80; Right = 90; Bottom = 90 }
       [pscustomobject]@{ Name = 'box and page'; Left = 30; Top = 40; Right = 90; Bottom = 62 }
+      [pscustomobject]@{ Name = 'title'; Left = 115; Top = 66; Right = 195; Bottom = 96 }
+      [pscustomobject]@{ Name = 'comb page'; Left = 12; Top = 12; Right = 104; Bottom = 28 }
     ))
   $expect = @(
     @{ Surround = '#808080'; Background = '#808080'; Region = $null; RegionPixels = 0; Text = '#FFFFFF'; Ratio = 3.95; TextPixels = 80 }
     @{ Surround = '#000000'; Background = '#000000'; Region = $null; RegionPixels = 0; Text = '#FFFFFF'; Ratio = 21; TextPixels = 80 }
     @{ Surround = '#808080'; Background = '#808080'; Region = '#000000'; RegionPixels = 120; Text = $null; Ratio = $null; TextPixels = 0 }
+    @{ Surround = '#000000'; Background = '#000000'; Region = $null; RegionPixels = 0; Text = '#FFFFFF'; Ratio = 21; TextPixels = 732 }
+    @{ Surround = '#808080'; Background = '#808080'; Region = '#000000'; RegionPixels = 248; Text = $null; Ratio = $null; TextPixels = 0 }
   )
   $problems = [Collections.Generic.List[string]]::new()
   if ($rows.Count -ne $expect.Count) { $problems.Add("expected $($expect.Count) rows, got $($rows.Count)") }
