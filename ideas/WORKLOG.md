@@ -1364,5 +1364,14 @@ Entry format:
 - Owner action needed: (1) that correction, with a decision on what `ready for review` means for an app that is already live; (2) whether to authorize a Document Change Evidence 1.0.1 package with the fixes; (3) the label boxes in high contrast (Port Doctor, Document Change Evidence, Command Doctor); (4) Port Doctor 1.0.1 before its files expire on 2027-01-08; (5) rank 1's items above.
 - Next run: rank 2 again: the outbound-traffic drive (`tests/ui/outbound-traffic.ps1`) on the installed x64 and ARM64 test packages, which PRODUCT.md lists as not verified. Check first that it takes `-AppUserModelId`.
 
-## 2027-01-01 02:12 (local) — top250-build — IN PROGRESS
-- Unit: rank 2, Document Change Evidence (`local-ai-workbench`): the outbound-traffic drive on the installed x64 and ARM64 test packages.
+## 2027-01-01 02:12 (local) — top250-build — DONE (PR and merge state below)
+- Overlap guard: no open PR; the newest entry on origin/main (2398c39) was DONE (2027-01-01 00:45). Detached worktree `.claude/wt-20270101-0212`, then branch `top250-build/2027-01-01-local-ai-workbench-outbound`. The main checkout was not touched.
+- Unit: rank 2, Document Change Evidence (`local-ai-workbench`): the outbound-traffic drive on the installed x64 and ARM64 test packages (the 00:45 entry's next action). Rank 1 stays `blocked: owner`. Ledger state unchanged: `existing app: gates open`.
+- Work (tests and docs only): `outbound-traffic.ps1` takes `-AppUserModelId`; `FoundryNetwork.psm1` gains `Watch-FoundryAllProcesses`, so a shell-activated package is watched from before its launch.
+- Evidence: installed x64 and ARM64 test packages, silent build, 0 app sockets with the positive control seen (run 53023295445); published x64 exe 0 sockets (53023823197); the release candidate, which calls the same script, passes with one socket to its test endpoint (53023303958). Run 53023299834 was cancelled by the next dispatch in the same concurrency group and rerun.
+- Local checks: `foundry validate` (20 apps), tools/tests (49), `foundry check local-ai-workbench` (15 tests) pass; `foundry affected` lists all 20 apps (shared helper).
+- Not verified: standard user, Store-signed package, physical PC, release-candidate check on an installed package, real documents.
+- PR: https://github.com/RunLumi/windows-foundry/pull/167 (label `top250-build`). Merged by this run once every required check was green (merge commit). If this line is on main, the merge happened.
+- Store: `local-ai-workbench` is Live (1.0.0, per the tracker). Nothing built for the Store or submitted; Partner Center not opened.
+- Owner action needed: carried forward from the 00:45 entry: (1) correct the prompt and ledger rule that say Partner Center enrollment is pending, and decide what `ready for review` means for a live app; (2) authorize or decline a Document Change Evidence 1.0.1 package; (3) the high-contrast label boxes; (4) Port Doctor 1.0.1 before 2027-01-08; (5) rank 1's items.
+- Next run: rank 2 again: the keyboard and theme gates at 150% on the installed test packages (`dpi-scale-gates.ps1` needs `-AppUserModelId` passed through). If that is not possible, a standard-user variant of the outbound drive, following file-organizer's.
