@@ -341,6 +341,12 @@ function Get-FoundryWindowDiagnosis {
 # What this module closed or stopped on the way to the foreground, for a failure message.
 $script:Cleared = New-Object System.Collections.Generic.List[string]
 
+function Add-FoundryCleared([string]$Action) {
+  # Also printed, so the log of a run that passed says which recovery it needed.
+  $script:Cleared.Add($Action)
+  Write-Host "uitest foreground recovery: $Action"
+}
+
 function Get-FoundryForegroundProcess {
   <# The process that owns the foreground window, or $null. #>
   $fgPid = [uint32]0
@@ -359,7 +365,7 @@ function Close-FoundryShellFlyout {
   $proc = Get-FoundryForegroundProcess
   if (-not $proc -or $proc.ProcessName -notin @('StartMenuExperienceHost', 'SearchHost')) { return $false }
   [FoundryUi.Keys]::Press([uint16[]]@(), [uint16]$script:VirtualKeys.Escape)
-  $script:Cleared.Add("sent Escape to $($proc.ProcessName) pid $($proc.Id)")
+  Add-FoundryCleared ("sent Escape to $($proc.ProcessName) pid $($proc.Id)")
   Start-Sleep -Seconds 1
   return $true
 }
@@ -374,7 +380,7 @@ function Stop-FoundryForegroundBlocker {
   $proc = Get-FoundryForegroundProcess
   if (-not $proc -or $proc.ProcessName -notin @('WWAHost', 'SearchHost', 'StartMenuExperienceHost')) { return $false }
   Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-  $script:Cleared.Add("stopped $($proc.ProcessName) pid $($proc.Id)")
+  Add-FoundryCleared ("stopped $($proc.ProcessName) pid $($proc.Id)")
   Start-Sleep -Seconds 2
   return $true
 }
@@ -388,7 +394,7 @@ function Invoke-FoundryCaptionClick {
   $x = [int]($r.X + $r.Width / 2)
   $y = [int]($r.Y + 16)
   if (-not [FoundryUi.Keys]::ClickCaption($Hwnd, $x, $y)) { return $false }
-  $script:Cleared.Add("clicked the app's caption at $x,$y")
+  Add-FoundryCleared ("clicked the app's caption at $x,$y")
   return $true
 }
 
@@ -419,7 +425,7 @@ function Close-FoundryFirstRunWindow {
     [void][FoundryUi.Keys]::PostMessage([IntPtr]$c.NativeWindowHandle, [uint32]0x10, [IntPtr]::Zero, [IntPtr]::Zero)
     $asked++
   }
-  if ($asked) { $script:Cleared.Add("asked $asked first-run window(s) to close"); Start-Sleep -Seconds 3 }
+  if ($asked) { Add-FoundryCleared ("asked $asked first-run window(s) to close"); Start-Sleep -Seconds 3 }
   return $asked
 }
 
