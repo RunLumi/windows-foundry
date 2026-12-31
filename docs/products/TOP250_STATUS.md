@@ -19,7 +19,7 @@ Counts on 2027-01-01: existing app: gates open 17 · blocked: owner 1 · overlap
 | Rank | Candidate | Disposition | Host | State | Last unit | PR |
 | ---: | --- | --- | --- | --- | --- | --- |
 | 1 | Invoice Inbox | Release focus | apps/file-organizer | blocked: owner (user study and timed benchmark, Narrator, 200% display, launch-locale review, OneDrive client check, Store-signed package checks; [checklist](../releases/file-organizer.md)) | 2026-12-27: DPI 683 layouts (idea lane); 2027-01-01: set to blocked | [#132](https://github.com/RunLumi/windows-foundry/pull/132), [#166](https://github.com/RunLumi/windows-foundry/pull/166) |
-| 2 | Document Change Evidence | Conditional fallback | apps/local-ai-workbench | existing app: gates open | 2027-01-01: outbound traffic on the installed x64 and ARM64 test packages | [#167](https://github.com/RunLumi/windows-foundry/pull/167) |
+| 2 | Document Change Evidence | Conditional fallback | apps/local-ai-workbench | existing app: gates open | 2027-01-01: scale and theme gates on the installed x64 and ARM64 test packages | PRLINK |
 | 3 | Command Doctor | Existing research | apps/path-lens | existing app: gates open | 2026-12-30: focus recovery (idea lane) | [#156](https://github.com/RunLumi/windows-foundry/pull/156) |
 | 4 | Port Doctor | Existing research | apps/port-lens | existing app: gates open | 2026-12-31: large title glyph (idea lane) | [#161](https://github.com/RunLumi/windows-foundry/pull/161) |
 | 5 | Marketplace Delivery Converter | Existing research | apps/batch-converter | existing app: gates open | 2026-12-31: theme gates (idea lane) | [#162](https://github.com/RunLumi/windows-foundry/pull/162) |
