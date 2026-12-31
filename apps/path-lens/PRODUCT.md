@@ -271,6 +271,9 @@ No element of Command Doctor's window has a region, so the labels are the same a
 
 Limits: as in the 2026-12-29 section. The "User PATH" row is still unmeasured, because its box is clipped by the scroll area.
 
+## Text behind each label after the helper's region rule change (2026-12-31)
+The shared helper's region rule changed in `tools/uitest/FoundryContrast.psm1` (PR 161: large text is no longer read as a region). Command Doctor's labels have no region, so the report should not change. Run [52939816099](https://github.com/RunLumi/windows-foundry/actions/runs/52939816099), `ui-capture.yml` with `drive=apps/path-lens/tests/ui/text-background.ps1`, on head 27055a1: conclusion success. Its `text-background.md` is identical, line for line, to run [52721258161](https://github.com/RunLumi/windows-foundry/actions/runs/52721258161) (84 lines, no differences). Report only; no app code changed.
+
 ## Keyboard drive: focus recovery and the installed package (2026-12-30)
 Drive: [keyboard-only.ps1](tests/ui/keyboard-only.ps1). Change (test only; no app code, no package), following port-lens's drive (`apps/port-lens/PRODUCT.md`, "Installed package on ARM64: focus recovery", PR 154):
 
