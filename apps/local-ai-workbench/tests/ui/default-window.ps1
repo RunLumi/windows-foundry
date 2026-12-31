@@ -13,12 +13,16 @@ The window is measured by its DWM extended frame (the visible window, without th
 physical pixels divided by the scale. The drive writes default-window.json, with every measured rectangle in DIPs, and
 launch.png. Exit code 0 means every check passed.
 
-Usage: pwsh -File default-window.ps1 -Exe <LocalAiWorkbench.App.exe> [-Out <folder>] [-ScalePercent 100]
+With -AppUserModelId (<PackageFamilyName>!App of an installed MSIX package) the app is activated through the shell, as
+Start-FoundryApp does in tools/uitest/FoundryUi.psm1.
+
+Usage: pwsh -File default-window.ps1 -Exe <LocalAiWorkbench.App.exe> [-AppUserModelId <PackageFamilyName>!App] [-Out <folder>] [-ScalePercent 100]
 #>
 param(
   [Parameter(Mandatory)][string]$Exe,
   [string]$Out = $(if ($env:GITHUB_WORKSPACE) { Join-Path $env:GITHUB_WORKSPACE 'ui-capture\local-ai-workbench\default-window' } else { Join-Path ([IO.Path]::GetTempPath()) 'document-change-default-window' }),
-  [ValidateRange(100, 300)][int]$ScalePercent = 100
+  [ValidateRange(100, 300)][int]$ScalePercent = 100,
+  [string]$AppUserModelId = ''
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
@@ -28,7 +32,7 @@ New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Exe = (Resolve-Path $Exe).Path
 $f = $ScalePercent / 100.0   # physical pixels per DIP
 $problems = [Collections.Generic.List[string]]::new()
-$summary = [ordered]@{ exe = $Exe; scalePercent = $ScalePercent }
+$summary = [ordered]@{ exe = $Exe; appUserModelId = $AppUserModelId; scalePercent = $ScalePercent }
 $controls = [ordered]@{}
 
 function ConvertTo-Dip([double]$Pixels) { [math]::Round($Pixels / $f, 1) }
@@ -79,7 +83,7 @@ $app = $null
 $previousScale = $null
 try {
   if ($ScalePercent -ne 100) { $previousScale = Set-FoundryDpiScale -Percent $ScalePercent }
-  $app = Start-FoundryApp -Exe $Exe
+  $app = Start-FoundryApp -Exe $Exe -AppUserModelId $AppUserModelId
   Assert-FoundryForeground $app
   Start-Sleep -Milliseconds 800   # the first layout pass
   $launch = Save-FoundryWindowImage $app (Join-Path $Out 'launch.png')

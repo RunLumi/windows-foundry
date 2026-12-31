@@ -1391,3 +1391,6 @@ Entry format:
 - Findings for owner review: Actual Budget's Store listing and docs both describe bank sync as optional and provider-based, and file import needs no provider, so the no-aggregator argument for OFL-11 rests on file import alone. UnoFin's Store text does not describe import at all.
 - Owner action needed: (1) decide OFL-11: hold (recommended, brief 19, "Owner decisions") or run the five-person import test against Actual Budget; (2) carried forward from the 02:12 entry: the prompt and ledger rule that say Partner Center enrollment is pending (the tracker shows live apps); the Document Change Evidence 1.0.1 decision; the high-contrast label boxes (Port Doctor, Document Change Evidence, Command Doctor); Port Doctor 1.0.1 before its files expire on 2027-01-08; the Marketplace Delivery Converter 1.0.1 decision; (3) optional: switch the main checkout's `origin` to HTTPS, and commit or discard its `site/i18n-batch1` work.
 - Next run: rank 20, OFL-02 Local PII & Contract Redactor: demand research in a new brief `docs/products/briefs/20-local-pii-contract-redactor.md` (none exists yet), unless the owner has decided OFL-11 first, in which case follow that decision.
+
+## 2027-01-01 06:11 (local) — top250-build — IN PROGRESS
+- Unit: rank 2 (local-ai-workbench): the 100% and 150% scale gates on the installed x64 and ARM64 test packages.
