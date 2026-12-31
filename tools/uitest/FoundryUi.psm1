@@ -341,20 +341,40 @@ function Get-FoundryWindowDiagnosis {
 # What this module closed or stopped on the way to the foreground, for a failure message.
 $script:Cleared = New-Object System.Collections.Generic.List[string]
 
+function Get-FoundryForegroundProcess {
+  <# The process that owns the foreground window, or $null. #>
+  $fgPid = [uint32]0
+  [void][FoundryUi.Keys]::GetWindowThreadProcessId([FoundryUi.Keys]::GetForegroundWindow(), [ref]$fgPid)
+  if (-not $fgPid) { return $null }
+  Get-Process -Id $fgPid -ErrorAction SilentlyContinue
+}
+
+function Close-FoundryShellFlyout {
+  <# GitHub's windows-11-arm runner: after its sign-in page and WWAHost were cleared, the Search flyout and then the Start menu
+     (StartMenuExperienceHost) held the foreground, and every later mode of the drive failed (msix-package run 52878401141,
+     2026-12-31). Escape closes an open Start menu or Search flyout, as it does for a person. This is the only key this module
+     sends to a program other than the app: only on GitHub Actions, and only while one of those two holds the foreground.
+     Returns $true when it sent Escape. #>
+  if (-not $env:GITHUB_ACTIONS) { return $false }
+  $proc = Get-FoundryForegroundProcess
+  if (-not $proc -or $proc.ProcessName -notin @('StartMenuExperienceHost', 'SearchHost')) { return $false }
+  [FoundryUi.Keys]::Press([uint16[]]@(), [uint16]$script:VirtualKeys.Escape)
+  $script:Cleared.Add("sent Escape to $($proc.ProcessName) pid $($proc.Id)")
+  Start-Sleep -Seconds 1
+  return $true
+}
+
 function Stop-FoundryForegroundBlocker {
   <# GitHub's windows-11-arm runner: after its sign-in page closed, a WWAHost process (the Web Account Manager host) kept the
      foreground with no top-level window to close (msix-package runs 52653466175 and 52654505667). Only on GitHub Actions, and
-     only when the foreground process is named WWAHost or SearchHost, this stops that process. SearchHost is the Search flyout,
-     which took the foreground in the installed ARM64 run 52877390199 (local-ai-workbench) and is started again on demand.
+     only when the foreground process is named WWAHost, SearchHost or StartMenuExperienceHost, this stops that process. The last two
+     are the Search flyout and the Start menu, which Windows starts again on demand; Close-FoundryShellFlyout tries Escape first.
      Returns $true when it stopped one. #>
   if (-not $env:GITHUB_ACTIONS) { return $false }
-  $fgPid = [uint32]0
-  [void][FoundryUi.Keys]::GetWindowThreadProcessId([FoundryUi.Keys]::GetForegroundWindow(), [ref]$fgPid)
-  if (-not $fgPid) { return $false }
-  $proc = Get-Process -Id $fgPid -ErrorAction SilentlyContinue
-  if (-not $proc -or $proc.ProcessName -notin @('WWAHost', 'SearchHost')) { return $false }
-  Stop-Process -Id $fgPid -Force -ErrorAction SilentlyContinue
-  $script:Cleared.Add("stopped $($proc.ProcessName) pid $fgPid")
+  $proc = Get-FoundryForegroundProcess
+  if (-not $proc -or $proc.ProcessName -notin @('WWAHost', 'SearchHost', 'StartMenuExperienceHost')) { return $false }
+  Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+  $script:Cleared.Add("stopped $($proc.ProcessName) pid $($proc.Id)")
   Start-Sleep -Seconds 2
   return $true
 }
@@ -409,9 +429,15 @@ function Assert-FoundryForeground {
   $hwnd = [IntPtr]$App.Window.Current.NativeWindowHandle
   if (Test-FoundryInFront $App $hwnd) { return }
   # A first-run sign-in page on the ARM64 runner can hold the foreground: close it, then try once more.
-  # GitHub's ARM64 runner: a first-run sign-in page, then the WWAHost process behind it, can keep the foreground. Clear each, then try again.
+  # GitHub's ARM64 runner: a first-run sign-in page, then the WWAHost process behind it, then the Search flyout and the Start menu, can
+  # keep the foreground one after the other. Clear each, then try again; at most four rounds, so a new blocker cannot loop for ever.
   if ((Close-FoundryFirstRunWindow) -gt 0) { if (Test-FoundryInFront $App $hwnd) { return } }
-  if (Stop-FoundryForegroundBlocker) { if (Test-FoundryInFront $App $hwnd) { return } }
+  for ($round = 0; $round -lt 4; $round++) {
+    $acted = $false
+    if (Close-FoundryShellFlyout) { $acted = $true; if (Test-FoundryInFront $App $hwnd) { return } }
+    if (Stop-FoundryForegroundBlocker) { $acted = $true; if (Test-FoundryInFront $App $hwnd) { return } }
+    if (-not $acted) { break }
+  }
   if (Invoke-FoundryCaptionClick $App $hwnd) { if (Test-FoundryInFront $App $hwnd) { return } }
   $actions = if ($script:Cleared.Count) { $script:Cleared -join '; ' } else { 'none' }
   # Name the window that holds the foreground, so a failure says what is in front of the app (for example a system dialog).

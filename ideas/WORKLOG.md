@@ -1342,3 +1342,6 @@ Entry format:
 - Store: no app changed; nothing built, submitted or published. Partner Center was not checked (no sign-in).
 - Owner action needed: (1) decide whether the five-person import test for OFL-11 runs, or the idea is held; (2) carried forward: Partner Center enrollment (blocks all publishing; last checked 2026-12-18); Invoice Inbox's certification result; Port Doctor 1.0.1 (the prepared files expire 2027-01-08); the Marketplace Delivery Converter 1.0.1 decision; (3) optional: switch the main checkout's `origin` to HTTPS and commit or discard its `site/i18n-batch1` work.
 - Next run: the unattended step in the brief. Read the public product pages of UnoFin and Actual Budget for claims about bank-export import, rules and reconciliation, as dated text or screenshots, with no install. If the owner has decided OFL-11, follow that decision; otherwise rank 20 (OFL-02) demand research.
+
+## 2027-01-01 00:45 (local) — top250-build — IN PROGRESS
+- Unit: rank 2, Document Change Evidence (`local-ai-workbench`): installed ARM64 gates.
