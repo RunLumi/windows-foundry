@@ -10,11 +10,15 @@ in its own folder under -Out, and fails if any gate fails:
 The 100% and 150% gates each run on a 1920 x 1080 display: the mode is changed for the block and restored afterwards,
 even when a gate fails. Every gate runs even when an earlier one fails. Exit code 0 means every gate passed.
 
-Usage: pwsh -File dpi-scale-gates.ps1 -Exe <LocalAiWorkbench.App.exe> [-Out <folder>]
+With -AppUserModelId (<PackageFamilyName>!App of an installed MSIX package; tools/msix-smoke.ps1 -Drive passes it) every gate
+activates the installed app through the shell instead of starting -Exe.
+
+Usage: pwsh -File dpi-scale-gates.ps1 -Exe <LocalAiWorkbench.App.exe> [-AppUserModelId <PackageFamilyName>!App] [-Out <folder>]
 #>
 param(
   [Parameter(Mandatory)][string]$Exe,
-  [string]$Out = $(if ($env:GITHUB_WORKSPACE) { Join-Path $env:GITHUB_WORKSPACE 'ui-capture\local-ai-workbench\dpi-scale-gates' } else { Join-Path ([IO.Path]::GetTempPath()) 'document-change-dpi-scale-gates' })
+  [string]$Out = $(if ($env:GITHUB_WORKSPACE) { Join-Path $env:GITHUB_WORKSPACE 'ui-capture\local-ai-workbench\dpi-scale-gates' } else { Join-Path ([IO.Path]::GetTempPath()) 'document-change-dpi-scale-gates' }),
+  [string]$AppUserModelId = ''
 )
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
@@ -26,7 +30,8 @@ $failed = [Collections.Generic.List[string]]::new()
 
 function Invoke-Gate([string]$Name, [string]$Script, [string[]]$Arguments) {
   Write-Host "== $Name"
-  & pwsh -NoProfile -File (Join-Path $here $Script) -Exe $Exe -Out (Join-Path $Out $Name) @Arguments
+  $activation = if ($AppUserModelId) { @('-AppUserModelId', $AppUserModelId) } else { @() }
+  & pwsh -NoProfile -File (Join-Path $here $Script) -Exe $Exe -Out (Join-Path $Out $Name) @Arguments @activation
   if ($LASTEXITCODE -ne 0) { $failed.Add($Name) }
 }
 

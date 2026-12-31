@@ -206,7 +206,7 @@ The shared helper's region rule changed in `tools/uitest/FoundryContrast.psm1` (
 
 **Focus-loss drill:** on CI the keyboard drive lets the taskbar take the foreground once and must return to Previous version; it does on all three builds. A focus loss to another program is listed in `focusLeftApp` and recovered. Focus that no program holds, or that is on the wrong control, still fails.
 
-**Not verified:** Narrator; 200% scale; the 150% gates on the installed packages; a standard user; an enabled usage switch in the flyout (the test build has no telemetry values); a physical ARM64 PC; the Store-signed package. The live Store version (1.0.0) predates the focus and window-size fixes; a new package needs the owner's authorization.
+**Not verified:** Narrator; 200% scale; the 150% gates on the installed packages (run since, see the last section); a standard user; an enabled usage switch in the flyout (the test build has no telemetry values); a physical ARM64 PC; the Store-signed package. The live Store version (1.0.0) predates the focus and window-size fixes; a new package needs the owner's authorization.
 
 ## Outbound traffic on the installed packages, x64 and ARM64 (2027-01-01)
 `tests/ui/outbound-traffic.ps1` now takes `-AppUserModelId`, so `msix-package.yml` runs the silent-build check against the installed test packages. The shared watcher (`tools/uitest/FoundryNetwork.psm1`) gains `Watch-FoundryAllProcesses`: a shell-activated package has no process id before it starts, so every process is recorded from before the launch and the app's own sockets are kept. The positive control uses the same mode. Tests only; no app code changed.
@@ -217,3 +217,15 @@ The shared helper's region rule changed in `tools/uitest/FoundryContrast.psm1` (
 - Published x64 release candidate (loopback test endpoint), which runs the same script, run [53023303958](https://github.com/RunLumi/windows-foundry/actions/runs/53023303958): one socket, to the test endpoint; 2 batches, 4 events, one install id; all checks pass.
 
 **Not verified:** a standard user; the Store-signed package; a physical PC; a release-candidate check on an installed package (test packages carry no telemetry values); real contracts or PDFs; longer sessions; connections shorter than one poll. DNS lookups run in the Windows DNS Client service and are not attributed to the app.
+
+## Installed packages, x64 and ARM64: scale and theme gates (2027-01-01)
+`tests/ui/default-window.ps1` and `tests/ui/dpi-scale-gates.ps1` now take `-AppUserModelId` (empty by default, so the published-exe run is unchanged), so `msix-package.yml` runs all five scale gates on the installed test packages. Tests only; no app code changed.
+
+**Verified** on GitHub's runners (head of branch `top250-build/2027-01-01-local-ai-workbench-scale`):
+- Installed x64 (`windows-2025`) and ARM64 (`windows-11-arm`) test packages, `msix-package.yml` run [53053678563](https://github.com/RunLumi/windows-foundry/actions/runs/53053678563): `default-window-100`, `themes-100`, `default-window-150`, `keyboard-only-150` and `themes-150` pass on both (drive exit 0). The launch captures report 96 dpi at 100% and 144 dpi at 150%. Install, the in-place update from test version 1.0.0 to 1.0.1 and uninstall pass, and WACK passes on the x64 test package.
+- Published x64 exe, `ui-capture.yml` run [53053716303](https://github.com/RunLumi/windows-foundry/actions/runs/53053716303): the same five gates pass.
+- On ARM64 the shared helper had to recover the foreground from the image's first-run window, `WWAHost` and the Search flyout before the gates passed.
+
+The screenshots of these runs were not looked at; the result is the drives' own checks.
+
+**Not verified:** Narrator; 200% scale; a standard user; a screen shorter than 1080 px; a physical ARM64 PC; the Store-signed package. The live Store version (1.0.0) predates the focus and window-size fixes; a new package needs the owner's authorization.
