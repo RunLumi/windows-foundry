@@ -189,4 +189,21 @@ The shared helper's region rule changed in `tools/uitest/FoundryContrast.psm1` (
 
 **Not verified: the installed ARM64 package.** In both ARM64 runs (52877390199 and 52878401141) the drive stopped at its first mode: "The app window is not in the foreground; refusing to send keys to another program". The foreground belonged to the first-run shell surfaces of the windows-11-arm image: a Shell_OOBEProxy window (asked to close), a WWAHost process (stopped), then the Search flyout (SearchHost) and, in the next modes, the Start menu (StartMenuExperienceHost). The shared recovery in `tools/uitest/FoundryUi.psm1` now also stops SearchHost (run 52878401141 shows "stopped SearchHost"); the app still did not come forward, so that change is kept as a partial recovery with no proven ARM64 effect. The cause is not established. Runner decision for the owner: finish the first-run setup on the image, or wait for the shell to be idle before a drive.
 
-**Open:** the owner's decision on the boxes (the labels sit on the scheme's Window colour box in High Contrast Black, White and #1, drawn by WinUI); the ARM64 installed run; Narrator; 200% scale.
+**Open:** the owner's decision on the boxes (the labels sit on the scheme's Window colour box in High Contrast Black, White and #1, drawn by WinUI); Narrator; 200% scale. The ARM64 installed run passes since 2027-01-01 (next section).
+
+## Installed packages, x64 and ARM64: keyboard and text behind the labels (2027-01-01)
+`tests/ui/keyboard-only.ps1` now takes `-AppUserModelId` too, so `msix-package.yml` runs it and `text-background.ps1` on the installed test packages. Tests only; no app code changed.
+
+**Verified** on GitHub's `windows-2025` (x64) and `windows-11-arm` (ARM64) runners, run [53015152369](https://github.com/RunLumi/windows-foundry/actions/runs/53015152369) on head f12835c. The ARM64 job ran twice on the same packages and passed both times.
+- Keyboard-only core task: passes on both packages. Launch focus is on Previous version; the Tab order is the same closed loop as on the published exe, forward and back; the typed versions compare to 2 material changes with both changed words named; Settings opens and closes with focus back on Settings; no control lacks a name; the app closes.
+- Text behind the labels: all six `themes.ps1` modes pass. The labels and the title measure 16.29:1 (High Contrast Black), 10.43:1 (White), 12.95:1 (#1) and 21:1 (#2) on both packages, the same as the published exe. No measured element is below 4.5:1. The description row is not measured where a box sits, as before.
+- Install, the in-place update to 1.0.1 and uninstall pass on both.
+- The published x64 exe still passes both drives (runs [53011285118](https://github.com/RunLumi/windows-foundry/actions/runs/53011285118) and [53015157046](https://github.com/RunLumi/windows-foundry/actions/runs/53015157046)).
+
+**What had blocked ARM64.** Windows shell windows on the runner image took the foreground; it was not an app defect. The shared helper now sends Escape to an open Search flyout or Start menu, and prints each recovery. In all three ARM64 runs that print them, a first-run window, then WWAHost, then the Search flyout were cleared before the first key.
+
+**Failed run, kept for the record:** run [53012938571](https://github.com/RunLumi/windows-foundry/actions/runs/53012938571) (head e6acf76) passed the keyboard drive on ARM64 and then failed text-background in High Contrast #2, because the image's own `wsl.exe` console held the foreground. The helper now minimizes that console. Neither that step nor the Start menu step had to act in the later passing runs, so their effect is not proven.
+
+**Focus-loss drill:** on CI the keyboard drive lets the taskbar take the foreground once and must return to Previous version; it does on all three builds. A focus loss to another program is listed in `focusLeftApp` and recovered. Focus that no program holds, or that is on the wrong control, still fails.
+
+**Not verified:** Narrator; 200% scale; the 150% gates on the installed packages; a standard user; an enabled usage switch in the flyout (the test build has no telemetry values); a physical ARM64 PC; the Store-signed package. The live Store version (1.0.0) predates the focus and window-size fixes; a new package needs the owner's authorization.

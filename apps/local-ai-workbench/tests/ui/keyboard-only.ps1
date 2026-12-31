@@ -23,13 +23,21 @@ not a key press (the shared key map has no Alt+F4). Steps:
 dpi on its launch capture (launch.png), so a run on a display at another scale fails rather than testing the wrong size.
 dpi-scale-gates.ps1 runs it at 150% on a 1920 x 1080 display.
 
-Usage: powershell -File keyboard-only.ps1 -Exe <LocalAiWorkbench.App.exe> [-Out <folder>] [-ScalePercent 100]
+Focus that another process takes is not the app's fault: the drive brings the app back with no key sent to it, reads the focus
+again and lists the loss in focusLeftApp. Focus that no process holds is still a problem, and so is focus on the wrong control.
+On GitHub Actions a drill makes the taskbar take the foreground once, so the recovery itself is checked in every run.
+
+With -AppUserModelId (<PackageFamilyName>!App of an installed MSIX package) the installed app is activated through the shell
+with its package identity. tools/msix-smoke.ps1 -Drive passes it. Without it the exe is started directly.
+
+Usage: powershell -File keyboard-only.ps1 -Exe <LocalAiWorkbench.App.exe> [-AppUserModelId <PackageFamilyName>!App] [-Out <folder>] [-ScalePercent 100]
 Writes keyboard-only.json and trace.log to <Out> (on GitHub Actions: ui-capture\local-ai-workbench\keyboard-only, which the
 workflow uploads) and prints the summary. Exit code 0 means every check passed.
 #>
 param(
   [Parameter(Mandatory)][string]$Exe,
   [string]$Out = '',
+  [string]$AppUserModelId = '',
   [ValidateRange(100, 300)][int]$ScalePercent = 100
 )
 $ErrorActionPreference = 'Stop'
@@ -55,7 +63,8 @@ $revised = @'
 
 $problems = New-Object System.Collections.Generic.List[string]
 $stops = New-Object System.Collections.Generic.List[object]
-$summary = [ordered]@{ exe = $Exe }
+$focusLeft = New-Object System.Collections.Generic.List[object]
+$summary = [ordered]@{ exe = $Exe; appUserModelId = $AppUserModelId; arch = $env:PROCESSOR_ARCHITECTURE }
 
 function Write-Trace([string]$Message) {
   Add-Content -LiteralPath (Join-Path $Out 'trace.log') -Value ('{0:HH:mm:ss.fff} {1}' -f (Get-Date), $Message)
@@ -65,8 +74,18 @@ function Get-Normalized([string]$Text) {
   return (($Text -replace "`r`n", "`n") -replace "`r", "`n")
 }
 
-function Add-Stop([string]$Step, $App) {
+# The focus now, for a step. When another process holds it, the loss is recorded, the app is brought back and the focus is read
+# again. When no process holds it, the reading is returned as it is, so an app that drops focus still fails.
+function Get-AppFocus($App, [string]$Step) {
   $f = Get-FoundryFocus $App
+  if ($f.InApp -or -not $f.ProcessName) { return $f }
+  $focusLeft.Add([pscustomobject]@{ step = $Step; process = $f.ProcessName; type = $f.Type; name = $f.Name })
+  Write-Trace "focus left the app at '$Step': $($f.ProcessName) $($f.Type) '$($f.Name)'"
+  return (Restore-FoundryFocus $App)
+}
+
+function Add-Stop([string]$Step, $App) {
+  $f = Get-AppFocus $App $Step
   $stops.Add([pscustomobject]@{ step = $Step; id = $f.AutomationId; name = $f.Name; type = $f.Type; enabled = $f.Enabled; inApp = $f.InApp })
   return $f
 }
@@ -81,7 +100,7 @@ function Test-Stop($App, [string]$Step, [string]$Id, [string]$Name = '') {
 function Wait-Focus($App, [string]$Id, [int]$TimeoutMs = 3000) {
   $clock = [Diagnostics.Stopwatch]::StartNew()
   do {
-    $f = Get-FoundryFocus $App
+    $f = Get-AppFocus $App "waiting for $Id"
     if ($f.AutomationId -eq $Id) { return $f }
     Start-Sleep -Milliseconds 100
   } while ($clock.ElapsedMilliseconds -lt $TimeoutMs)
@@ -92,7 +111,7 @@ function Wait-FlyoutFocus($App, [int]$TimeoutMs = 3000) {
   # Focus inside the flyout: the usage switch when it is enabled, otherwise the privacy link.
   $clock = [Diagnostics.Stopwatch]::StartNew()
   do {
-    $f = Get-FoundryFocus $App
+    $f = Get-AppFocus $App 'waiting for the Settings flyout'
     if ($f.AutomationId -eq 'ShareUsageToggle' -or $f.Name -eq 'Privacy policy') { return $f }
     Start-Sleep -Milliseconds 100
   } while ($clock.ElapsedMilliseconds -lt $TimeoutMs)
@@ -121,7 +140,7 @@ $app = $null
 $previousScale = $null
 try {
   if ($ScalePercent -ne 100) { $previousScale = Set-FoundryDpiScale -Percent $ScalePercent }
-  $app = Start-FoundryApp -Exe $Exe
+  $app = Start-FoundryApp -Exe $Exe -AppUserModelId $AppUserModelId
   Maximize-FoundryWindow -App $app
   Assert-FoundryForeground -App $app
   Start-Sleep -Milliseconds 500
@@ -137,8 +156,8 @@ try {
   $launch = Add-Stop 'launch' $app
   $summary['launchFocus'] = "$($launch.Name) ($($launch.AutomationId))"
   if ($launch.AutomationId -ne 'Before') { $problems.Add("at launch focus is on '$($launch.Name)' ($($launch.AutomationId)), not Previous version") }
-  for ($i = 0; $i -lt 8 -and (Get-FoundryFocus $app).AutomationId -ne 'Before'; $i++) { Send-FoundryKey $app Tab }
-  if ((Get-FoundryFocus $app).AutomationId -ne 'Before') { throw 'Tab did not reach Previous version within 8 presses.' }
+  for ($i = 0; $i -lt 8 -and (Get-AppFocus $app 'to Previous version').AutomationId -ne 'Before'; $i++) { Send-FoundryKey $app Tab }
+  if ((Get-AppFocus $app 'to Previous version').AutomationId -ne 'Before') { throw 'Tab did not reach Previous version within 8 presses.' }
 
   # 1. Tab order, forward and back, as a closed loop.
   Write-Trace 'tab order'
@@ -150,6 +169,15 @@ try {
   for ($i = 1; $i -le 5; $i++) { Send-FoundryKey $app Tab -Shift; $backward += (Add-Stop "backward $i" $app).AutomationId }
   $summary['tabOrderBackward'] = $backward -join ' '
   if ($summary['tabOrderBackward'] -ne 'SettingsButton Output Run After Before') { $problems.Add("backward Tab order is '$($summary['tabOrderBackward'])', expected 'SettingsButton Output Run After Before'") }
+
+  # Focus-loss drill: the taskbar takes the foreground once, and the drive must get the same field back.
+  if ($env:GITHUB_ACTIONS) {
+    $drill = Invoke-FoundryFocusDrill $app
+    $afterDrill = Get-AppFocus $app 'focus-loss drill'
+    $summary['focusDrill'] = [ordered]@{ tookFocus = $drill.TookFocus; reason = $drill.Reason; focusAfter = $afterDrill.AutomationId }
+    if (-not $drill.TookFocus) { $problems.Add("the focus-loss drill did not take focus: $($drill.Reason)") }
+    if ($afterDrill.AutomationId -ne 'Before') { $problems.Add("after the focus-loss drill focus is on '$($afterDrill.Name)' ($($afterDrill.AutomationId)), not Previous version") }
+  }
 
   # 2. Type both versions by keyboard.
   Write-Trace 'typing'
@@ -189,7 +217,7 @@ try {
   Write-Trace 'settings'
   Send-FoundryKey $app Tab
   $null = Test-Stop $app 'to Settings' 'SettingsButton' 'Settings'
-  if ((Get-FoundryFocus $app).AutomationId -eq 'SettingsButton') {
+  if ((Get-AppFocus $app 'before Settings').AutomationId -eq 'SettingsButton') {
     Send-FoundryKey $app Enter -SettleMs 300
     $first = Wait-FlyoutFocus $app
     $null = Add-Stop 'Settings opened' $app
@@ -230,6 +258,7 @@ try {
   }
 }
 
+$summary['focusLeftApp'] = $focusLeft.ToArray()
 $summary['stops'] = $stops.ToArray()
 $summary['problems'] = $problems.ToArray()
 $summary['result'] = if ($problems.Count -eq 0) { 'passed' } else { 'failed' }

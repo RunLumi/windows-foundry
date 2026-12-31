@@ -99,6 +99,14 @@
       "date": "2026-12-31",
       "source": "PRODUCT.md#installed-package-text-behind-the-labels-2026-12-31",
       "public": false
+    },
+    {
+      "id": "keyboard-and-text-installed-x64-arm64",
+      "result": "Installed x64 and ARM64 test packages: the keyboard-only core task and the text-background drive pass on head f12835c (run 53015152369; the ARM64 job passed in two attempts). Labels and title: 16.29:1 (High Contrast Black), 10.43:1 (White), 12.95:1 (#1), 21:1 (#2) on both, the same as the published exe.",
+      "caveat": "GitHub's windows-2025 and windows-11-arm runners, both virtual machines; test certificate, not the Store package; one earlier ARM64 run (53012938571) failed when the runner image's own console held the foreground; the description row is not measured where a box sits; Narrator, 200% scale, a standard user and an enabled usage switch not verified.",
+      "date": "2027-01-01",
+      "source": "PRODUCT.md#installed-packages-x64-and-arm64-keyboard-and-text-behind-the-labels-2027-01-01",
+      "public": false
     }
   ]
 }
