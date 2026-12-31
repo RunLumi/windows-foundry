@@ -13,6 +13,8 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         Foundry.UsageStatistics.Bind(ShareUsageToggle);
         Closed += (_, _) => operation?.Cancel();
+        // The first field has focus at launch, so a keyboard user starts on the task instead of on no control.
+        if (Content is FrameworkElement root) root.Loaded += (_, _) => Source.Focus(FocusState.Programmatic);
     }
     private void CancelClicked(object sender, RoutedEventArgs e) => operation?.Cancel();
 
@@ -82,7 +84,9 @@ public sealed partial class MainWindow : Window
         if (operation is not null) return;
         using var cts = new CancellationTokenSource();
         operation = cts;
-        Run.IsEnabled = false; Cancel.IsEnabled = true;
+        // Run stays enabled while the batch runs. A disabled button that has keyboard focus loses it, and focus moved to the
+        // next control (Results) in the control run of keyboard-only.ps1. The guard above stops a second batch from starting.
+        Cancel.IsEnabled = true;
         Output.Text = ""; Status.Text = "Preparing batch...";
         var lines = new List<string>();
         var rows = new List<DeliveryRow>();
@@ -126,7 +130,10 @@ public sealed partial class MainWindow : Window
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Status.Text += " Manifest could not be written: " + ex.Message; }
             }
             Output.Text = string.Join(Environment.NewLine, lines);
-            operation = null; Run.IsEnabled = true; Cancel.IsEnabled = false;
+            operation = null;
+            // Cancel is disabled when the batch ends. If it had keyboard focus, the focus goes to Convert batch first.
+            if (Cancel.FocusState != FocusState.Unfocused) Run.Focus(FocusState.Keyboard);
+            Cancel.IsEnabled = false;
         }
     }
 }
