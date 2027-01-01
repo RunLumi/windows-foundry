@@ -229,3 +229,16 @@ The shared helper's region rule changed in `tools/uitest/FoundryContrast.psm1` (
 The screenshots of these runs were not looked at; the result is the drives' own checks.
 
 **Not verified:** Narrator; 200% scale; a standard user; a screen shorter than 1080 px; a physical ARM64 PC; the Store-signed package. The live Store version (1.0.0) predates the focus and window-size fixes; a new package needs the owner's authorization.
+
+## The shell wait on the installed ARM64 package (2027-01-01)
+
+**Reverted on 2027-01-01 by the owner's decision; the code is not kept.** The wait (added in 09cc098) ran the self-test of its rule (`Test-FoundryShellWaitSelfTest`) and then waited before the first mode of `themes.ps1` (`Wait-FoundryShellSettled` in `tools/uitest/FoundryUi.psm1`, GitHub Actions only). It sent no key and stopped no process. It ended once no shell surface (the first-run sign-in page, WWAHost, SearchHost, StartMenuExperienceHost or the runner's console) had held the foreground for 5 s in a row, or after 60 s. The recovery steps described above still ran after it.
+
+**Measured** in [msix-package run 53074303618](https://github.com/RunLumi/windows-foundry/actions/runs/53074303618) (head 09cc098, with `text-background.ps1` as the only drive, the setup of the failed 2026-12-31 run):
+- Installed ARM64 (`windows-11-arm`): the wait ended unsettled after 60.2 s, with WWAHost holding the foreground for the whole wait. The recovery then asked the first-run sign-in window to close, stopped WWAHost and sent Escape to the SearchHost flyout. The themes gates passed in all six modes, and install, update and uninstall passed.
+- Installed x64 (`windows-2025`), same run: the wait settled after 5.1 s with nothing in front.
+- The ARM64 text numbers are the same as the published exe's (run 52721244194): the labels and the title measure 16.29:1 (High Contrast Black), 10.43:1 (White), 12.95:1 (#1) and 21:1 (#2), with 0 elements below 4.5:1 (`drive/text-background.md` in the job's artifact).
+
+**Result and decision.** On ARM64 the shell did not leave on its own within 60 s, so the wait does not replace the recovery. It would add up to 60 s to an ARM64 run whose shell is in front at the start, as in this run. The owner answered "revert the wait" (2027-01-01), so the wait was reverted. The recovery is what passes.
+
+**Not verified:** whether WWAHost leaves after 60 s; an ARM64 run that starts with the shell quiet (the x64 run is the only quiet case seen); the keyboard-only drive, which does not use the wait.
