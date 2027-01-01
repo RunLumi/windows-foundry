@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the synthetic OFL-02 test PDFs described in ground_truth.json.
+"""Write the synthetic OFL-02 test PDFs described in the ground-truth file.
 
 Modes:
   original     the text as written, nothing redacted
@@ -8,7 +8,7 @@ Modes:
   reference    the forms FRCP 5.2(a) allows, hidden lines dropped, annotations and
                metadata removed. Used only to self-test check_leftovers.py; it is
                not a candidate output.
-Usage: python make_corpus.py <original|visual_only|reference> <out_dir> [ground_truth.json]
+Usage: python make_corpus.py <original|visual_only|reference> <out_dir> <ground_truth.json>   (held outside this repository)
 Standard library only.
 """
 import json
@@ -84,11 +84,10 @@ def build_pdf(doc, mode, banner):
 
 
 def main():
-    if len(sys.argv) < 3 or sys.argv[1] not in ("original", "visual_only", "reference"):
+    if len(sys.argv) < 4 or sys.argv[1] not in ("original", "visual_only", "reference"):
         sys.exit(__doc__)
     mode, out_dir = sys.argv[1], sys.argv[2]
-    here = os.path.dirname(os.path.abspath(__file__))
-    gt_path = sys.argv[3] if len(sys.argv) > 3 else os.path.join(here, "ground_truth.json")
+    gt_path = sys.argv[3]
     with open(gt_path, encoding="utf-8") as f:
         gt = json.load(f)
     os.makedirs(out_dir, exist_ok=True)

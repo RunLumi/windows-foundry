@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Leftover check for redacted synthetic PDFs (OFL-02 baseline, first pass).
 
-For each document in ground_truth.json, every string in must_remove is searched
+For each document in the ground-truth file, every string in must_remove is searched
 in three places: the text layer (pdftotext -raw, which also returns hidden text),
 the raw file bytes, and each FlateDecode stream after decompression (annotations,
 metadata, object streams). A hit anywhere is a leftover. Decoys that disappear
@@ -9,7 +9,7 @@ are counted as over-redaction. A clean result is not proof of removal: text draw
 with custom font encodings can hide from all three checks, so a second,
 independent extractor and a human look are still needed before any claim.
 
-Usage: python check_leftovers.py <pdf_dir> [ground_truth.json]
+Usage: python check_leftovers.py <pdf_dir> <ground_truth.json>   (the file is held outside this repository)
 Environment: PDFTOTEXT=<path to pdftotext> if it is not on PATH.
 Exit: 0 = no must_remove string found; 1 = at least one leftover; 2 = a file is missing.
 """
@@ -51,11 +51,10 @@ def hits(needle, text, blobs):
 
 
 def main():
-    if len(sys.argv) < 2:
+    if len(sys.argv) < 3:
         sys.exit(__doc__)
     folder = sys.argv[1]
-    here = os.path.dirname(os.path.abspath(__file__))
-    gt_path = sys.argv[2] if len(sys.argv) > 2 else os.path.join(here, "ground_truth.json")
+    gt_path = sys.argv[2]
     with open(gt_path, encoding="utf-8") as f:
         docs = json.load(f)["documents"]
     exe = os.environ.get("PDFTOTEXT") or shutil.which("pdftotext")
