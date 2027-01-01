@@ -2,7 +2,7 @@
 
 This is the prompt for the local Claude Code scheduled task `windows-foundry-idea-to-store` (title "Windows Foundry: idea-to-Store loop"). It runs every 4 hours at 00, 04, 08, 12, 16 and 20 local time (cron `0 */4 * * *`) while the Claude desktop app is open. The copy here is for review. If you change it, update the task in the app as well (Scheduled tasks → Edit) so the two stay the same.
 
-History: set up on 2026-12-19 at the owner's request, quoted below. On 2026-12-23 the owner approved narrowing this prompt to ideas and demand evidence ("Approve as described"). Building moved to `windows-foundry-top250-build` ([docs/automation/top-250-build-loop.md](top-250-build-loop.md)). The owner's original request:
+History: set up on 2026-12-19 at the owner's request, quoted below. On 2026-12-23 the owner approved narrowing this prompt to ideas and demand evidence ("Approve as described"). Building moved to `windows-foundry-top250-build` ([docs/automation/top-250-build-loop.md](top-250-build-loop.md)). On 2027-01-01 the owner approved section 3a, which keeps answer keys out of this public repository; the scheduled task was updated the same day. The owner's original request:
 
 > Research and find the next Windows app ideas to build which have potential to reach > 1000 MAU per app with clear reasoning and log into idea list registry, maintain good work log to avoid duplicated ideas, don't worry about competitors, only focus on market size, offline app. You can choose to improve current app, run every 4 hours and task only done when we create PR, merge and publish our app into Windows Store.
 
@@ -33,6 +33,9 @@ Log new ideas in ideas/registry.json following ideas/schema.json: the next free 
 
 ## 3. Pull request
 Branch `idea-loop/<yyyy-mm-dd>-<slug>`. Open the PR with the label `idea-loop` (create the label if it is missing). The PR body describes the idea or the evidence, the MAU reasoning, and the checks you ran with their results, and ends with "🤖 Generated with [Claude Code](https://claude.com/claude-code)". Commit messages end with "Co-Authored-By: Claude <noreply@anthropic.com>".
+
+## 3a. Public repository: no answer keys
+This repository is public. Never commit an answer key, ground truth, scoring key, expected results, trap locations or decoy details, or any other material that a test participant or operator could use to pass a test. Examples: ground_truth.json, answer-key.csv, expected row counts. For a study, commit only the frozen protocol and a blank results template. Keep the data and the key outside the repository, and publish their SHA-256 hashes in the protocol so they can be checked later. Before you push, list the changed files and search the diff for "ground_truth", "answer" and "expected". If a study seems to need public data, do not commit it: record the question in the PR body for the owner.
 
 ## 4. Merge
 The owner has authorized this workstream to merge its own idea-loop PRs into main, but only when every required CI check is green and the diff has no unresolved review comments. Use a merge commit. Never bypass a failing gate, force-push main, skip hooks or disable checks. If CI fails and you cannot fix it in this run, leave the PR open and log the blocker.
