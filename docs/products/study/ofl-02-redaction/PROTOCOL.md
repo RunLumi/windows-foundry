@@ -2,6 +2,8 @@
 
 Status: draft for the owner's go-ahead. Owner decision, 2027-01-01 (chat): run the comparison, baseline first. Nothing here has been run against any redaction product yet.
 
+Exposure (2027-01-01): PR #173 put v1 of `ground_truth.json` on `main`. It is public and stays in the git history, so v1 is not secret. Phase 1 must use a new corpus with a new ground truth, kept outside the repository. Record its SHA-256 in this file before the run. Corpus v3 (2027-01-01) is the only corpus for Phase 1. Its ground-truth file is kept outside the repository, where the operators are never sent. SHA-256 of that file: 341246107de79e5fa67711145b4360c3623bfa2e7224413a92bf69054ed35f7a. Corpora v1 and v2 are public in the git history and are retired.
+
 Brief: [20-local-pii-contract-redactor.md](../../briefs/20-local-pii-contract-redactor.md). Ledger row 20: [TOP250_STATUS.md](../../TOP250_STATUS.md).
 
 ## Question
@@ -18,13 +20,13 @@ On a synthetic filing set, can an operator do the redaction that FRCP 5.2(a) req
 
 | File | What it is |
 | --- | --- |
-| [ground_truth.json](ground_truth.json) | Six documents, D1 to D6. 18 must-remove strings (identifiers under FRCP 5.2(a)) and 17 decoys that must survive: case and invoice numbers, phone numbers, filing dates, a malformed SSN-like code and adult names. |
-| [make_corpus.py](make_corpus.py) | Writes the PDFs from the ground truth, in three modes. Standard library only, deterministic. |
+| `ground_truth.json`, not in this repository | The answer key: the documents, the must-remove strings and the decoys. Held outside the repository; see Exposure above. |
+| [make_corpus.py](make_corpus.py) | Writes the PDFs from the ground-truth file (given as an argument), in three modes. Standard library only, deterministic. |
 | [check_leftovers.py](check_leftovers.py) | Searches each must-remove string in the text layer (`pdftotext -raw`, which includes hidden text), the raw file and each decompressed stream. Reports the layer of every hit and the decoys that disappeared. Needs pdftotext (poppler). |
 
-Traps in the corpus: an identifier in hidden white text (D3), in document metadata (D3), in a note annotation (D4) and in a dense table (D6). Each is a known route for a file that only looks redacted to leak.
+Trap locations and decoy details are part of the ground truth. They are not published in this protocol.
 
-Labels in the corpus are neutral: none says which text is an identifier or a decoy. The first version did; for example, a line on D5 said its contents were decoys. It was corrected on 2027-01-01, before any operator saw the corpus.
+Labels in the corpus are neutral: none says which text is an identifier or a decoy. Any earlier labels were removed on 2027-01-01, before any operator saw the corpus.
 
 Permitted forms, FRCP 5.2(a): the last four digits of an SSN, taxpayer number or financial-account number; the year of birth; the minor's initials. The rule says a filing "may include only" these, so removing more is not a violation, and the checker does not penalise it.
 
@@ -46,7 +48,7 @@ Chosen on 2027-01-01 by the idea lane, on the owner's delegation ("think and cho
 
 - Operator: the owner, or any one person who can follow the operator sheet. The owner is not a filer, so the result shows what the incumbent leaves behind under a reasonable operator; it does not measure a filer's habits.
 - Preconditions: Acrobat Pro on the test PC. The free trial is preferred: the owner signs in and enters any payment details, and no licence is bought before Step 2 shows a gap.
-- Run: the six documents in `in\`, in the order given in `order.txt`, saved to `out\acrobat\`; then `check_leftovers.py` on that folder.
+- Run: the six documents in `in\`, in the order given in `order.txt`, saved to `out\acrobat\`; then `check_leftovers.py` on that folder, with the ground-truth file for corpus v3, which is held outside the repository.
 - Decision: any must-remove string left in any layer is a measured gap, and the owner then decides on Step 2. No leftovers is a negative result for OFL-02 at this step: record it in the brief and stop. Even then it is not a safety claim (see the known limits).
 - Cost: about 30 minutes and one trial.
 
@@ -61,7 +63,7 @@ Preconditions. These are owner actions; the agent has done none of them.
 
 Procedure:
 
-- Give the operator the rule in one paragraph and the permitted forms. Do not give them `ground_truth.json` or the checker.
+- Give the operator the rule in one paragraph and the permitted forms. Do not give them `ground_truth.json` or the checker, and do not let them read this folder before the run: the repository is public.
 - Generate the corpus in `original` mode. The operator opens each document, redacts it to the permitted forms, saves it to `out/acrobat/<name>` and records the times. Use the installed version's own tools. If that version has a clean-up or sanitize step, use it and record that it was used: the incumbent gets its best configuration, not a handicap.
 - Randomise the document order for each operator and record it.
 - Run `check_leftovers.py` on `out/acrobat`. Record the Acrobat Pro version, the steps used and any network activity seen.
@@ -91,8 +93,8 @@ Stop and report when:
 ## Running the checks
 
 ```powershell
-python make_corpus.py reference out\reference
-python check_leftovers.py out\reference
+python make_corpus.py reference out\reference <ground_truth.json>
+python check_leftovers.py out\reference <ground_truth.json>
 ```
 
 Set `PDFTOTEXT` to the full path of `pdftotext.exe` if it is not on PATH. `check_leftovers.py` exits 0 when no must-remove string is found, 1 when one is, and 2 when a file is missing.
