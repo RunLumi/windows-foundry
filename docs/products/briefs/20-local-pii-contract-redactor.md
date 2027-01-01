@@ -86,6 +86,11 @@ Demand unknown. The filing obligation is explicit and recurs with each filing (v
 - Stop condition, from the registry, unchanged: stop if redactions cannot be verified independently, or if users need legal or compliance claims the app cannot support. Added here: stop if the measured time gain over Acrobat Pro on the same task is under 30%.
 - Unattended steps left: read the cyber.gov.au report by another route, and the ABA pages when the site returns. Nothing else here can be done without a person.
 
+## Comparison (owner decision, 2027-01-01)
+- Owner decision in chat, 2027-01-01: run the comparison, baseline first (Acrobat Pro alone on a synthetic filing set). A candidate is considered only after the baseline. The protocol and checker are in [docs/products/study/ofl-02-redaction/PROTOCOL.md](../study/ofl-02-redaction/PROTOCOL.md).
+- Prepared on the 09:03 run: the synthetic corpus generator and ground truth (six documents, 18 must-remove strings, 17 decoys) and the leftover checker. Self-test on this PC: the unredacted and visual-only sets are caught (18 of 18 strings left, exit 1); the reference set passes (exit 0).
+- Not run: Acrobat Pro is not installed on this PC (checked 2027-01-01); no operator is named; no candidate exists. The protocol lists each as an owner action or owner decision.
+
 ## Owner decisions
-1. Whether OFL-02 is held, or the timed comparison above runs with a person who files in court. Recommendation (idea lane, 2027-01-01): hold building, and run the comparison only if a filer can take part.
+1. Decided 2027-01-01 (chat): run the comparison, baseline first. Still open: install Acrobat Pro and name the operator (protocol, owner actions), and decide on a candidate after the baseline.
 2. Whether the registry's $29-a-month team price is tested at all, given Acrobat Pro's published US$19.99 a month for one user.
