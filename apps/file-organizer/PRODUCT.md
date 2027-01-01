@@ -11,6 +11,10 @@ Preview where loose files will go, then move only approved recognized file types
 - Limitations: this initial prototype assumes an ordinary user-owned folder and no adversarial concurrent filesystem changes. The original direct-move path is replaced by a local write-ahead journal; see Recovery milestone below. Do not ship until installed Windows recovery, junction and interruption tests are complete.
 - Paid hypothesis: custom rule builder and automation; preview, conflict safety and undo remain free.
 
+## Duplicate total comparison
+
+On 2027-01-01, the synthetic test `SameInvoiceMatchesEquivalentTotalsWithoutRoundingOrChangingEvidence` reproduced a missed review flag for two text files with matching invoice IDs and dates. After the fix, `123.4` and `123.40` matched while `123.40000000000000000000000000001` stayed separate. The x64 Release build and 156 core tests passed. Check the review flag in the installed app with a PDF and its scan before release.
+
 ## Release evidence
 Pending Windows x64/ARM64 build and real UI, Narrator, DPI, AOT, icon, localization, installer, signing, updates and customer validation. Unit test source exists; execution must be verified in CI. No account, entitlement or public release, and no backend beyond anonymous usage statistics (on by default, off in Settings).
 
@@ -85,6 +89,7 @@ Precision rules that route a field to review rather than pre-fill it:
 
 Reconciliation:
 - It flags the same invoice ID, date and total arriving as different files (for example a PDF and a scan of it), using pre-filled candidates.
+- For this review flag, unsigned totals such as `123.4` and `123.40` match. The comparison removes trailing fractional zeros without rounding. Each document retains its original total in the evidence.
 - A result is discarded if the file changes while it is read.
 - The CSV evidence includes page and source text, and adds a `same_invoice_other_file` column.
 

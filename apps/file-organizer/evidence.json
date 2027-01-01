@@ -5,6 +5,14 @@
   },
   "results": [
     {
+      "id": "duplicate-total-comparison",
+      "result": "Equivalent totals 123.4 and 123.40 triggered a review flag while a distinct long fraction stayed separate. The x64 Release build and 156 core tests passed.",
+      "caveat": "Synthetic text files on Windows. No installed UI or OCR validation of this case.",
+      "date": "2027-01-01",
+      "source": "PRODUCT.md#duplicate-total-comparison",
+      "public": false
+    },
+    {
       "id": "app-killed-mid-batch",
       "result": "The published app, killed while moving 1,500 or 3,000 files and again while undoing them, lost or changed no file; after relaunch, undo restored every file (3 of 3 runs).",
       "caveat": "Synthetic text files, unpackaged x64 Native AOT exe on one Windows 11 PC; not yet an installed package, ARM64 or invoice filing.",

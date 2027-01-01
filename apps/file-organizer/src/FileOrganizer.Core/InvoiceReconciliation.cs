@@ -74,12 +74,23 @@ public static class InvoiceReconciliation
         // a deletion) also uses single unconfirmed candidates.
         var sameInvoice = documents.Where(x => x.Sha256 is not null && x.Review.CandidateOf("Invoice ID") is not null &&
                 x.Review.CandidateOf("Date") is not null && x.Review.CandidateOf("Total") is not null)
-            .GroupBy(x => (x.Review.CandidateOf("Invoice ID")!.ToUpperInvariant(), x.Review.CandidateOf("Date"), x.Review.CandidateOf("Total")))
+            .GroupBy(x => (x.Review.CandidateOf("Invoice ID")!.ToUpperInvariant(), x.Review.CandidateOf("Date"),
+                           TotalKey(x.Review.CandidateOf("Total")!)))
             .Where(g => g.Select(x => (x.Sha256, x.Length)).Distinct().Skip(1).Any())
             .SelectMany(g => g).ToHashSet();
         var reviewed = documents.Select(x => x with
         { ExactDuplicate = copies.Contains(x), IdentityConflict = conflicts.Contains(x), SameInvoiceOtherFile = sameInvoice.Contains(x) }).ToArray();
         return new(root, captured, Array.AsReadOnly(reviewed));
+    }
+
+    // Compare decimal spelling without rounding long fractions or changing the source evidence.
+    private static string TotalKey(string value)
+    {
+        int point = value.IndexOf('.');
+        if (point <= 0 || point == value.Length - 1 ||
+            value.AsSpan(0, point).ContainsAnyExceptInRange('0', '9') ||
+            value.AsSpan(point + 1).ContainsAnyExceptInRange('0', '9')) return value;
+        return value.TrimEnd('0').TrimEnd('.');
     }
 
     private static InvoiceDocument Read(string path, ref long remaining, Func<string, CancellationToken, InvoiceReview>? readDocument, CancellationToken token)

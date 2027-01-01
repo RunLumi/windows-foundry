@@ -1,5 +1,9 @@
 # Durable progress
 
+## Invoice Inbox duplicate review (2027-01-01)
+
+The [total comparison regression](../apps/file-organizer/PRODUCT.md#duplicate-total-comparison) passed with the x64 Release build and core suite. Next, verify matching PDF and scan totals through the installed review screen. That check remains open.
+
 ## Long-tail portfolio plan
 
 Target **500 distinct maintained experiences across four Foundries** over a provisional 24–36 months. Track experiences, supported binaries and store listings separately. Count each standalone experience or substantive suite activity once. Exclude suite shells, ports, localizations, reskins and prototypes. Keep stable IDs and a parent listing for every activity.

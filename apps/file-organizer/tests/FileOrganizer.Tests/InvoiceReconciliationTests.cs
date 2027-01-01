@@ -135,6 +135,19 @@ public sealed class InvoiceReconciliationTests : IDisposable
         InvoiceTextExtractor.Extract(Path.GetFileName(path), [new TextRow(1, 1, "Invoice No: A-77"), new TextRow(1, 2, "Date: 2026-03-14"), new TextRow(1, 3, "Total: 50.00 EUR")]);
 
     [Fact]
+    public void SameInvoiceMatchesEquivalentTotalsWithoutRoundingOrChangingEvidence()
+    {
+        Add("a.txt", Valid.Replace("123.45", "123.4"));
+        Add("b.txt", Valid.Replace("123.45", "123.40").Replace("Example Co", "Example Limited"));
+        Add("c.txt", Valid.Replace("123.45", "123.40000000000000000000000000001"));
+        var batch = InvoiceReconciliation.Scan(root);
+        Assert.Collection(batch.Documents,
+            a => { Assert.True(a.SameInvoiceOtherFile); Assert.Equal("123.4", a.Review.ValueOf("Total")); },
+            b => { Assert.True(b.SameInvoiceOtherFile); Assert.Equal("123.40", b.Review.ValueOf("Total")); },
+            c => Assert.False(c.SameInvoiceOtherFile));
+    }
+
+    [Fact]
     public void DocumentReaderRunsOnlyForPdfAndImagesAndFlagsSameInvoiceInDifferentFiles()
     {
         File.WriteAllBytes(Path.Combine(root, "mail.pdf"), [1, 2, 3]);
