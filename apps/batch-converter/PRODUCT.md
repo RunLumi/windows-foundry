@@ -163,6 +163,17 @@ Installed test packages, the same two drives (`msix-package.yml`, test flavor, h
 
 Not verified: Narrator, 150% and 200% scale, the light theme inside each high contrast scheme (not a gate), and the Store-signed package. The off-palette browns are close to the icon's `#875600` (the icon is in the title bar). The yellow title bar is drawn by Windows in the scheme's active-title colour (`ActiveTitle` 245 197 42 in High Contrast Black's theme file).
 
+## Store search text (2027-01-01)
+
+Market: US, English. Primary search: "batch image resize". The live 1.0.1 text never says "resize", so the short description and the description now name the task first. Not live until the next Store submission.
+
+- **Positions, Microsoft's public web search, US, first 80 results, read once on 2027-01-01:** first for the app's own name. Not found for "batch image resize", "bulk image resize", "resize product photos", "image resizer", "compress jpeg", "webp to jpg" or "batch image converter". Search volumes are unknown.
+- **Alternatives at the top of "batch image resize":** Batch Image Resize, Image Compressor +, Resize multiple images at once. They were not installed or compared.
+- **Why someone would switch (hypothesis):** one batch meets a pixel limit and a KB limit together, and every output is read back and checked.
+- **Name:** unchanged. The apps at the top for these searches carry the task in their names. A challenger for the owner to consider is "Batch Photo Resizer for Shops"; its availability was not checked.
+- **Keywords:** the list is updated, but Partner Center did not keep keywords on 2026-12-24 ([store-submission](../../docs/agents/store-submission.md)), so the text has to carry the search words.
+- **Read again:** two weeks after the new text is live.
+
 ## Pending
 
 - Repeat the Caesium, NConvert and XnConvert runs on this pipeline with Fit and Pad contracts. The recorded runs used an earlier build. Neither tool's "exact size" behaviour has been verified, so no superiority claim is made.
