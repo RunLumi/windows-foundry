@@ -1424,3 +1424,12 @@ Entry format:
 - Store: no app changed; nothing built, submitted or published. Partner Center was not opened; public Store pages were read with no sign-in.
 - Owner action needed: (1) OFL-02: hold (recommended; brief 20, "Owner decisions"), or run the timed comparison with Acrobat Pro on synthetic filings with a person who files in court (needs a trial or licence and a reviewer); (2) OFL-11: the hold decision, still open; (3) carried forward from the 06:11 entry: the prompt and ledger rule that say Partner Center enrollment is pending (the tracker shows live apps); the Document Change Evidence 1.0.1 decision; the high-contrast label boxes; Port Doctor 1.0.1 before 2027-01-08; the Marketplace Delivery Converter 1.0.1 decision; (4) optional: switch the main checkout's `origin` to HTTPS, and commit or discard its `site/i18n-batch1` work.
 - Next run: rank 21, OFL-01 Windows-Native Air-Gapped Meeting Recorder & Summarizer: demand research in a new brief `docs/products/briefs/21-windows-airgapped-meeting-recorder.md` (none exists yet), unless the owner has decided OFL-11 or OFL-02 first. The prefix 21 is already used by `21-table-cleaner.md`; the slugs keep the names apart.
+
+## 2027-01-01 09:00 — improvement (top250-build, text correction at the owner's request) — DONE
+- Unit: none. The owner asked in chat to correct the outdated Partner Center text. The build prompt copy and the ledger rule said enrollment was pending and blocked every row. They now say the account is active, and that the store flavor needs the app's own `store/identity.json`.
+- Evidence: the release tracker records 16 live apps; 17 of 20 apps have `store/identity.json` (not `reference-counter`, `table-cleaner` or `theme-schedule`).
+- Ledger: no row changed state. Owner limits (submission, name reservation, identity values) are unchanged.
+- PR: branch `top250-build/2027-01-01-partner-center-text`, label `top250-build`.
+- Store: nothing built, submitted or published.
+- Owner action needed: the enrollment-text item carried in earlier entries is closed; their other items stay open, including what `ready for review` means for an app that is already live.
+- Next run: unchanged, the lowest-rank open row in the ledger.
