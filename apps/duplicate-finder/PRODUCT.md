@@ -79,6 +79,18 @@ Gates, both seeds:
 
 **Negative result from the drive.** The first build created `(2)` duplicates when the same selection was copied twice. It was safe, since nothing was overwritten, but it cluttered the archive. Fixed by recognising identical files at the destination, and covered by a test.
 
+## Store search text (2027-01-02)
+
+Market: US, English. Primary search: "duplicate photo finder", for people who want to know which new photos they already have. The live 1.0.0 description never says "duplicate", "phone", "camera" or "SD card". The short description and the description now name the task first, and say what the app is not. Not live until the next Store submission.
+
+- **Positions, Microsoft's public web search, US, read once on 2027-01-02 (20 to 41 results per search):** not found for the app's own name "photo rescue" (41 results; first is "Photo Rescue - Takeout & Motion Photo Fixer" from another publisher). Not found for "duplicate photo finder", "photo import", "import photos", "photo backup", "photo organizer", "photo archive", "copy photos from phone" or "sd card photo import". "missing photos" returned no results at all. Search volumes are unknown.
+- **Alternatives at the top of "duplicate photo finder":** Duplicate File Finder for Windows, Duplicates Cleaner, Free Duplicate Finder - Videos and Photos. All three delete duplicates. They were not installed or compared.
+- **Why someone would switch (hypothesis):** they want to add new photos without losing one, not to delete. The text says plainly that the app does not delete duplicates, so that a person looking for a cleaner is not misled.
+- **Name:** unchanged; the owner decides. Two problems seen today: another Store app carries the same name first, and the other results for "photo rescue" are repair and recovery tools, which this app is not. A challenger to consider is "Photo Import Check: Skip Duplicates"; its availability was not checked.
+- **Keywords:** the list is updated, but Partner Center did not keep keywords on 2026-12-24 ([store-submission](../../docs/agents/store-submission.md)), so the text has to carry the search words.
+- **Claims:** taken from "Workflow", "Safety and privacy" and the benchmark above, and the extension list in `PhotoAudit.cs`. Video files are not mentioned because none were measured.
+- **Read again:** two weeks after the new text is live.
+
 ## Known gaps
 - Synthetic photos only: no real phone export, HEIC, Live Photo pairs, video or face-heavy near-identical shots have been measured. HEIC needs the Windows HEIF extension; without it, HEIC files are compared by bytes only.
 - RAW decoding depends on installed codecs. On this PC a NEF reported 0x88982F50 (no codec).
