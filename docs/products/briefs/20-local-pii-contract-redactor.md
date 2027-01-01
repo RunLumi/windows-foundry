@@ -92,5 +92,5 @@ Demand unknown. The filing obligation is explicit and recurs with each filing (v
 - Not run: Acrobat Pro is not installed on this PC (checked 2027-01-01); no operator is named; no candidate exists. The protocol lists each as an owner action or owner decision.
 
 ## Owner decisions
-1. Decided 2027-01-01 (chat): run the comparison, baseline first, with three filers named by the owner. Still open: install Acrobat Pro, and decide on a candidate after the baseline (protocol, owner actions).
+1. Decided 2027-01-01 (chat): run the comparison, baseline first. Chosen on the owner's delegation: Step 1 is one operator with the Acrobat Pro free trial, and three filers are needed only if Step 1 finds a gap (protocol). Still open: install the trial and run Step 1, and decide on a candidate after the baseline.
 2. Whether the registry's $29-a-month team price is tested at all, given Acrobat Pro's published US$19.99 a month for one user.
