@@ -1433,3 +1433,9 @@ Entry format:
 - Store: nothing built, submitted or published.
 - Owner action needed: the enrollment-text item carried in earlier entries is closed; their other items stay open, including what `ready for review` means for an app that is already live.
 - Next run: unchanged, the lowest-rank open row in the ledger.
+
+## 2027-01-01 09:10 (local) — improvement — IN PROGRESS
+
+- Trigger: the owner's chat answer "Wait for the shell" to the question of 2026-12-31 08:12 on how the installed ARM64 drive should handle the runner's first-run shell. Overlap guard: `gh pr list --label idea-loop --state open` returned no PR; the newest entry on origin/main is DONE and no entry is IN PROGRESS. Worked in worktree `.claude/wt0101arm` on branch `idea-loop/2027-01-01-document-change-arm64-shell`, from origin/main 49c3731. The main checkout (branch `site/i18n-batch1`, another session's uncommitted work) was not touched.
+- Found before coding: origin/main already recovers the runner's shell, in commits made after the 08:12 run. a167360 closes the Start menu and Search flyout with Escape; f12835c minimizes the runner's wsl.exe console; the older steps close the sign-in page and stop WWAHost. The installed ARM64 text-background drive passed on msix-package run 53015152369 (head f12835c, 2026-12-31 18:14Z). In that run the first drive (keyboard-only.ps1) needed three recoveries (sign-in page closed, WWAHost stopped, Escape to SearchHost) about 10 to 20 s after launch; text-background.ps1 ran after them with none. smoke-arm64 also passed in runs 53023295445 and 53053678563.
+- Plan: a bounded wait before the first mode of themes.ps1 (5 s quiet, 60 s limit, GitHub only; no key is sent and no process is stopped), with a self-test of its rule. Then run the installed ARM64 text-background drive alone, the configuration of the failed run, to see whether the shell settles on its own. The existing recovery stays as the fallback.
