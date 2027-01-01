@@ -1425,6 +1425,15 @@ Entry format:
 - Owner action needed: (1) OFL-02: hold (recommended; brief 20, "Owner decisions"), or run the timed comparison with Acrobat Pro on synthetic filings with a person who files in court (needs a trial or licence and a reviewer); (2) OFL-11: the hold decision, still open; (3) carried forward from the 06:11 entry: the prompt and ledger rule that say Partner Center enrollment is pending (the tracker shows live apps); the Document Change Evidence 1.0.1 decision; the high-contrast label boxes; Port Doctor 1.0.1 before 2027-01-08; the Marketplace Delivery Converter 1.0.1 decision; (4) optional: switch the main checkout's `origin` to HTTPS, and commit or discard its `site/i18n-batch1` work.
 - Next run: rank 21, OFL-01 Windows-Native Air-Gapped Meeting Recorder & Summarizer: demand research in a new brief `docs/products/briefs/21-windows-airgapped-meeting-recorder.md` (none exists yet), unless the owner has decided OFL-11 or OFL-02 first. The prefix 21 is already used by `21-table-cleaner.md`; the slugs keep the names apart.
 
+## 2027-01-01 09:00 — improvement (top250-build, text correction at the owner's request) — DONE
+- Unit: none. The owner asked in chat to correct the outdated Partner Center text. The build prompt copy and the ledger rule said enrollment was pending and blocked every row. They now say the account is active, and that the store flavor needs the app's own `store/identity.json`.
+- Evidence: the release tracker records 16 live apps; 17 of 20 apps have `store/identity.json` (not `reference-counter`, `table-cleaner` or `theme-schedule`).
+- Ledger: no row changed state. Owner limits (submission, name reservation, identity values) are unchanged.
+- PR: branch `top250-build/2027-01-01-partner-center-text`, label `top250-build`.
+- Store: nothing built, submitted or published.
+- Owner action needed: the enrollment-text item carried in earlier entries is closed; their other items stay open, including what `ready for review` means for an app that is already live.
+- Next run: unchanged, the lowest-rank open row in the ledger.
+
 ## 2027-01-01 09:03 (local) — idea — DONE (PR and merge state below)
 - Trigger: owner decision in chat, 2027-01-01, after the 08:11 demand brief: "Run comparison" for OFL-02 (rank 20). Not a scheduled run. The scheduled idea lane's next item stays rank 21 unless the owner decides otherwise.
 - Overlap guard: `gh pr list --repo RunLumi/windows-foundry --state open` returned one open PR, https://github.com/RunLumi/windows-foundry/pull/172 (`idea-loop/2027-01-01-batch-converter-101-records`, batch-converter 1.0.1 records, opened 02:05Z by another session; its checks were still running). This run does not touch that branch. Both PRs append to this log, so this run rebases onto main after #172 merges if they conflict. The newest entry on origin/main (9cfe134) was DONE (2027-01-01 08:11). Fetched origin over HTTPS. Worked in detached worktree `.claude/wt-20270101-0903`, on branch `idea-loop/2027-01-01-ofl02-comparison-protocol` from origin/main 9cfe134. The main checkout (branch `site/i18n-batch1`) was not touched.

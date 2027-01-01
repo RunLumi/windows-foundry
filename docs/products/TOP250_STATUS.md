@@ -6,7 +6,7 @@ Rules, from [product-selection](../agents/product-selection.md):
 - Ranks are stable. A merged idea keeps its row and names its host.
 - One product per job: ideas with the same user, input and outcome become a mode of one app, not a separate listing.
 - No bulk builds without demand evidence. Every row says "Demand unknown" in the CSV until a dated source is recorded in its brief.
-- No row reaches `ready for review` until Partner Center enrollment and identity values exist ([account setup](../STORE_ACCOUNT_SETUP.md)) and the store flavor builds in CI.
+- No row reaches `ready for review` until its host app has Partner Center identity values in `apps/<slug>/store/identity.json` and its store flavor builds in CI. The owner's Partner Center account is active, so enrollment blocks no row; the [release tracker](../STORE_RELEASE_TRACKER.md) has each app's Store state.
 
 States:
 - `existing app: gates open`: the host is an app in `apps/` (a prototype or a scaffold). The next open gate is in its checklist.
