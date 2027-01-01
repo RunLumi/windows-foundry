@@ -24,6 +24,8 @@ On a synthetic filing set, can an operator do the redaction that FRCP 5.2(a) req
 
 Traps in the corpus: an identifier in hidden white text (D3), in document metadata (D3), in a note annotation (D4) and in a dense table (D6). Each is a known route for a file that only looks redacted to leak.
 
+Labels in the corpus are neutral: none says which text is an identifier or a decoy. The first version did; for example, a line on D5 said its contents were decoys. It was corrected on 2027-01-01, before any operator saw the corpus.
+
 Permitted forms, FRCP 5.2(a): the last four digits of an SSN, taxpayer number or financial-account number; the year of birth; the minor's initials. The rule says a filing "may include only" these, so removing more is not a violation, and the checker does not penalise it.
 
 ## Checker self-test (2027-01-01, this PC)
@@ -41,7 +43,7 @@ The `reference` set tests the checker. It is not a candidate output.
 Preconditions. These are owner actions; the agent has done none of them.
 
 1. Acrobat Pro on the test PC, as a free trial or a licence the owner holds. Adobe's plans page lists a free trial for Pro (read 2027-01-01). The owner creates or signs in to the Adobe account and enters any payment details. Acrobat is not installed on this PC (checked 2027-01-01).
-2. An operator who did not write the ground truth: the owner, or a filer who files in US federal court (preferred, because the rule applies to them).
+2. An operator who did not write the ground truth. Owner decision, 2027-01-01 (chat): three filers who file in US federal court, named by the owner, because the rule applies to them. The operator sheet is [OPERATOR-SHEET.md](OPERATOR-SHEET.md); it contains no answer key.
 3. A timer and a sheet: start and stop time per document, and any step the operator finds confusing.
 
 Procedure:
