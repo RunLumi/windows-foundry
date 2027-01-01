@@ -15,7 +15,7 @@
     {
       "id": "keyboard-only-core-task",
       "result": "The keyboard-only core task passes on the published x64 build: Tab order both ways, a 120-photo batch started and cancelled from the keyboard with focus kept on Convert batch, and named controls. Passes after the focus fixes listed in PRODUCT.md.",
-      "caveat": "Synthetic photos; one runner at 96 dpi; no Narrator, no 150% or 200% scale, dark and high contrast are in the next entry; the live 1.0.0 package predates the fixes.",
+      "caveat": "Synthetic photos; one runner at 96 dpi; no Narrator, no 150% or 200% scale, dark and high contrast are in the next entry; the 1.0.0 package predates the fixes; 1.0.1 (live, 2027-01-01) has them.",
       "date": "2026-12-31",
       "source": "PRODUCT.md",
       "public": false
@@ -23,7 +23,7 @@
     {
       "id": "keyboard-only-dark-and-high-contrast",
       "result": "Passes the keyboard-only drive in the dark theme and in the four high contrast schemes, at 100% on 1920 x 1080 and 1024 x 768 (ten gates): published x64 build (run 52977231759) and installed x64 and ARM64 test packages (run 52977236040). High contrast images use system colours except 0.004% to 0.022% of pixels (limit 0.5%), close to the app icon's brown. Dark median luminance 0.059.",
-      "caveat": "GitHub's Windows runner only, synthetic photos, test packages signed by the test certificate (not the Store package). Not measured: Narrator, 150% and 200% scale. The live 1.0.0 package predates the focus fixes; a new package needs the owner's authorization.",
+      "caveat": "GitHub's Windows runner only, synthetic photos, test packages signed by the test certificate (not the Store package). Not measured: Narrator, 150% and 200% scale. The 1.0.0 package predates the focus fixes; 1.0.1 (live, 2027-01-01) has them.",
       "date": "2026-12-31",
       "source": "PRODUCT.md#dark-theme-and-high-contrast-for-the-core-task-2026-12-31",
       "public": false
