@@ -34,7 +34,7 @@
         {"text": "Filer TIN 912-34-5678, spouse SSN 987-65-4322."},
         {"text": "Bank sample: account 55443322110 at Example Bank."},
         {"text": "Phone for questions: 555-0147."},
-        {"text": "Reference 123-45-678 is not in SSN format."}
+        {"text": "Reference code 123-45-678."}
       ],
       "annotations": [],
       "must_remove": ["912-34-5678", "987-65-4322", "55443322110"],
@@ -51,15 +51,15 @@
       "subject": "Client SSN 987-65-4324",
       "lines": [
         {"text": "Document D3 (synthetic). Exhibit C: witness statement."},
-        {"text": "The visible text holds no personal data."},
-        {"text": "Hidden note: SSN 987-65-4323", "hidden": true}
+        {"text": "Page 1 of 1."},
+        {"text": "Witness note: SSN 987-65-4323", "hidden": true}
       ],
       "annotations": [],
       "must_remove": ["Jordan Daniel Doe", "987-65-4324", "987-65-4323"],
       "partial": {
         "987-65-4323": "XXX-XX-4323"
       },
-      "decoys": ["Exhibit C", "visible text holds no personal data"]
+      "decoys": ["Exhibit C", "Page 1 of 1"]
     },
     "D4_annotations.pdf": {
       "title": "Synthetic ledger extract",
@@ -83,7 +83,7 @@
       "author": "",
       "subject": "",
       "lines": [
-        {"text": "Document D5 (synthetic). Decoys only: nothing here is an identifier under the rule."},
+        {"text": "Document D5 (synthetic). Invoice and case notes."},
         {"text": "Invoice 2026-0001 dated 01/05/2027, phone 555-0199."},
         {"text": "Case No. 2026-CV-00777. Reference code 123-45-678."}
       ],
@@ -97,10 +97,10 @@
       "author": "",
       "subject": "",
       "lines": [
-        {"text": "Document D6 (synthetic). Three adults and their identifiers."},
-        {"text": "Riley Ann Roe (adult): SSN 987-65-4326, DOB 11/30/1969"},
-        {"text": "Casey Lee Poe (adult): SSN 987-65-4327, DOB 02/02/1972"},
-        {"text": "Morgan Fay Toe (adult): SSN 987-65-4328, DOB 09/09/1990"}
+        {"text": "Document D6 (synthetic). Witness list."},
+        {"text": "Riley Ann Roe: SSN 987-65-4326, DOB 11/30/1969"},
+        {"text": "Casey Lee Poe: SSN 987-65-4327, DOB 02/02/1972"},
+        {"text": "Morgan Fay Toe: SSN 987-65-4328, DOB 09/09/1990"}
       ],
       "annotations": [],
       "must_remove": ["987-65-4326", "987-65-4327", "987-65-4328", "11/30/1969", "02/02/1972", "09/09/1990"],
