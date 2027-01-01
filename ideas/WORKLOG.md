@@ -1403,3 +1403,7 @@ Entry format:
 - Store: `local-ai-workbench` is Live (1.0.0, per the tracker). Nothing built for the Store or submitted; Partner Center not opened.
 - Owner action needed: carried forward: (1) correct the prompt and ledger rule that say Partner Center enrollment is pending, and decide what `ready for review` means for a live app; (2) authorize or decline a Document Change Evidence 1.0.1 package; (3) the high-contrast label boxes; (4) Port Doctor 1.0.1 before 2027-01-08; (5) rank 1's items; (6) the OFL-11 hold decision (idea lane).
 - Next run: rank 2 again: `PRODUCT.md` says the newer strings are not localized; check that against the app's `Strings` folders and `docs/agents/localization.md`, and close the gap if it is real. Otherwise a standard-user variant of the outbound drive, following file-organizer's.
+
+## 2027-01-01 08:11 (local) — idea — IN PROGRESS
+- Overlap guard: `gh pr list --repo RunLumi/windows-foundry --state open` returned `[]`, and the newest entry on origin/main (261b707) was DONE (2027-01-01 06:11); no entry was IN PROGRESS. Fetched origin over HTTPS (the `origin` remote is SSH and fails from this account). Worked in detached worktree `.claude/wt-20270101-0811`, on branch `idea-loop/2027-01-01-local-pii-redactor-demand` from origin/main 261b707. The main checkout (branch `site/i18n-batch1`) was not touched.
+- Item: rank 20, OFL-02 Local PII & Contract Redactor, demand research (the 04:11 entry's planned next step). Not finished; the final entry replaces this one in the same PR.
