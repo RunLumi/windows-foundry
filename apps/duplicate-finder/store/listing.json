@@ -3,8 +3,8 @@
   "locale": "en-us",
   "category": "PhotoAndVideo",
   "price": "free",
-  "shortDescription": "Copy only the photos that are missing from your archive. Never deletes, moves or overwrites a picture.",
-  "description": "Copying a phone or camera to your PC often leaves you unsure which photos you already have. Photo Rescue compares an import folder with your photo archive, labels every file with a reason, and copies only what is missing.\n\nYou can change any selection before you copy. The import folder is only ever read.\n\nGOOD TO KNOW\nReview the selection before copying. A picture that cannot be read is listed and not copied.\n\nPRIVACY\nSends anonymous usage statistics (app opens, session length) to our own server. Not linked to you, not used for tracking. Turn it off in Settings. Your photos are never uploaded.\n\nFree, with no ads and no account.",
+  "shortDescription": "Check new photos from a phone or camera against your archive: see which are duplicates and copy only the missing ones. Never deletes a picture.",
+  "description": "Before you add new photos to your collection, find out which ones you already have. Photo Rescue compares an import folder (photos copied from a phone, camera or SD card) with your photo archive and labels every file: duplicate, edited copy, separate shot, RAW and JPEG pair, or not in the archive yet. Then it copies only what is missing.\n\nIt finds duplicate photos even when the copy was renamed, and edited copies that were saved again or resized. Two files count as identical only after every byte is compared. Edited copies are recognised by the picture and its capture time, and a burst shot taken a moment later is kept as a separate photo. When the app is not sure, it copies the photo.\n\nYou can change any selection before you copy. Each copied file is checked against its original, and a CSV list records what was copied. The import folder is only ever read.\n\nGOOD TO KNOW\nPhoto Rescue is not a duplicate cleaner and not a recovery tool: it does not delete duplicates, and it cannot bring back deleted photos. It compares two local folders, with their subfolders; network paths are not supported. It reads JPG, PNG, HEIC, TIFF, WebP and common RAW files; a format Windows cannot open is compared byte by byte. A picture that cannot be read is listed and not copied.\n\nPRIVACY\nSends anonymous usage statistics (app opens, session length) to our own server. Not linked to you, not used for tracking. Turn it off in Settings. Your photos are never uploaded.\n\nFree, with no ads and no account.",
   "features": [
     "Labels each photo: identical, edited copy, probably archived, separate shot, RAW and JPEG pair, or not in archive",
     "Compares every byte before calling two files identical",
@@ -14,11 +14,13 @@
     "Writes a CSV list of what was copied"
   ],
   "keywords": [
-    "photo import",
-    "missing photos",
+    "duplicate photo finder",
+    "import photos",
     "photo archive",
-    "duplicate photos",
-    "photo backup"
+    "photo backup",
+    "sd card photos",
+    "copy new photos",
+    "missing photos"
   ],
   "privacyPolicy": "https://runlumi.app/windows/privacy/",
   "usesPersonalInformation": "yes (anonymous usage statistics are sent)",
