@@ -115,6 +115,22 @@
       "date": "2027-01-01",
       "source": "PRODUCT.md#outbound-traffic-on-the-installed-packages-x64-and-arm64-2027-01-01",
       "public": false
+    },
+    {
+      "id": "shell-wait-installed-arm64",
+      "result": "On the installed ARM64 test package (run 53074303618, head 09cc098) the 60 s shell wait ended unsettled after 60.2 s with WWAHost holding the foreground throughout; the recovery then cleared it and the text-background drive passed. On the installed x64 package in the same run the wait settled after 5.1 s with nothing in front.",
+      "caveat": "One run on each GitHub runner image (windows-11-arm and windows-2025); test certificate, not the Store package; WWAHost's state after 60 s not measured; the wait is used only by the themes gates, not by the keyboard-only drive.",
+      "date": "2027-01-01",
+      "source": "PRODUCT.md#the-shell-wait-on-the-installed-arm64-package-2027-01-01",
+      "public": false
+    },
+    {
+      "id": "text-behind-labels-installed-arm64",
+      "result": "Installed ARM64 test package (run 53074303618, head 09cc098): the text-background drive passed. Labels and title: 16.29:1 (High Contrast Black), 10.43:1 (White), 12.95:1 (#1) and 21:1 (#2), with 0 elements below 4.5:1, the same as the published exe (run 52721244194).",
+      "caveat": "One GitHub windows-11-arm runner, a virtual machine; test certificate, not the Store package; report only, not a gate; one line typed into Previous version; the description row is not measured where a box sits; Narrator, 200% scale, a standard user and a physical ARM64 PC not verified.",
+      "date": "2027-01-01",
+      "source": "PRODUCT.md#the-shell-wait-on-the-installed-arm64-package-2027-01-01",
+      "public": false
     }
   ]
 }
