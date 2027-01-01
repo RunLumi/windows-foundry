@@ -40,6 +40,19 @@ The `reference` set tests the checker. It is not a candidate output.
 
 ## Phase 1: incumbent baseline (Acrobat Pro)
 
+### Step 1: leftovers, one operator (decides whether Step 2 runs)
+
+Chosen on 2027-01-01 by the idea lane, on the owner's delegation ("think and choose"). One operator redacts all six documents once, and the leftover checker reports what remains. This step makes no timing claim.
+
+- Operator: the owner, or any one person who can follow the operator sheet. The owner is not a filer, so the result shows what the incumbent leaves behind under a reasonable operator; it does not measure a filer's habits.
+- Preconditions: Acrobat Pro on the test PC. The free trial is preferred: the owner signs in and enters any payment details, and no licence is bought before Step 2 shows a gap.
+- Run: the six documents in `in\`, in the order given in `order.txt`, saved to `out\acrobat\`; then `check_leftovers.py` on that folder.
+- Decision: any must-remove string left in any layer is a measured gap, and the owner then decides on Step 2. No leftovers is a negative result for OFL-02 at this step: record it in the brief and stop. Even then it is not a safety claim (see the known limits).
+- Cost: about 30 minutes and one trial.
+
+### Step 2: timed pilot (only if Step 1 finds a gap)
+
+
 Preconditions. These are owner actions; the agent has done none of them.
 
 1. Acrobat Pro on the test PC, as a free trial or a licence the owner holds. Adobe's plans page lists a free trial for Pro (read 2027-01-01). The owner creates or signs in to the Adobe account and enters any payment details. Acrobat is not installed on this PC (checked 2027-01-01).
@@ -59,8 +72,8 @@ Sample: a pilot with 3 operators to estimate the spread. The full sample size an
 
 Stop and report when:
 
-- leftovers are found. Record them as a verified gap of the incumbent, with the steps that produced them; or
-- there are no leftovers and the time is already short. Record a negative result for OFL-02 and stop.
+- leftovers are found, as in Step 1. Record them as a verified gap of the incumbent, with the steps that produced them. The owner then decides on Phase 2.
+- a clean result at Step 1 never reaches this step, so no negative branch is needed here.
 
 ## Phase 2: candidate (only after Phase 1 and an owner decision)
 
