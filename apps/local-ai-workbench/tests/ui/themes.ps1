@@ -29,6 +29,10 @@ ratio (Get-FoundryTextBackground), measured on the saved window image after one 
 With -AppUserModelId (<PackageFamilyName>!App of an installed MSIX package) the app is activated through the shell, as
 Start-FoundryApp does in tools/uitest/FoundryUi.psm1. The installed-package run of text-background.ps1 passes it.
 
+On GitHub Actions, before the first mode, the drive self-tests the shell wait and then waits up to 60 s for the shell to
+settle (Wait-FoundryShellSettled in tools/uitest/FoundryUi.psm1). The wait sends no key and stops no process; the recovery steps
+of Assert-FoundryForeground still run when the shell is still in front after it.
+
 Usage: pwsh -File themes.ps1 -Exe <LocalAiWorkbench.App.exe> [-AppUserModelId <PackageFamilyName>!App] [-Out <folder>] [-AllowSystemChanges] [-ScalePercent 100] [-TextBackground]
 Exit code 0 means every check passed; the summary is written to <Out>\themes.json.
 #>
@@ -118,6 +122,13 @@ try {
   # The work area in physical pixels, read after the scale is set, as an object like the element boxes.
   $area = [FoundryUi.Display]::WorkArea()
   $work = [pscustomobject]@{ Left = $area[0]; Top = $area[1]; Right = $area[2]; Bottom = $area[3]; Empty = $false }
+  # The ARM64 runner's shell can hold the foreground from the first mode on. Self-test the wait's rule, then wait for the shell
+  # to settle (GitHub only). If it does not settle, the recovery steps of Assert-FoundryForeground still run.
+  $shellProblems = @(Test-FoundryShellWaitSelfTest)
+  if ($shellProblems.Count) { throw "Shell-wait self-test failed: $($shellProblems -join '; ')" }
+  Write-Host 'Shell-wait self-test passed.'
+  $shell = Wait-FoundryShellSettled
+  Write-Host "Shell before the first mode: settled=$($shell.Settled), waited $($shell.WaitedSeconds) s, surfaces: $(@($shell.Surfaces) -join ', ')"
   foreach ($spec in $modes) {
     $mode = $spec.Name
     try {

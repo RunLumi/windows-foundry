@@ -1454,7 +1454,7 @@ Entry format:
 - Owner action needed: the Marketplace Delivery Converter 1.0.1 decision carried in earlier entries is closed; their other items stay open.
 - Next run: unchanged by this follow-up.
 
-## 2027-01-01 09:10 (local) — improvement — DONE (the wait did not settle ARM64; the wait is reverted, see the last bullet)
+## 2027-01-01 09:10 (local) — improvement — DONE (the owner kept the shell wait; the wait did not settle ARM64; PR #175 merged after the required check)
 
 - Trigger: the owner's chat answer "Wait for the shell" to the 2026-12-31 08:12 question on the installed ARM64 drive. The PR stayed a draft until the owner chose, on 2027-01-01, to keep the wait after the ARM64 result. Overlap guard at the start: no open idea-loop PR, the newest entry DONE, no IN PROGRESS entry. Worked in worktree `.claude/wt0101arm` on branch `idea-loop/2027-01-01-document-change-arm64-shell`.
 - Ideas considered: none. This is an improvement to the existing Document Change Evidence drive, not a new idea, so the de-dup and MAU steps do not apply; no app behavior changed.
@@ -1466,7 +1466,7 @@ Entry format:
 - Store state: `local-ai-workbench` (Document Change Evidence) is Live per the release tracker (Store ID 9P64947KZWXN, version 1.0.0). No Store step this run; the test packages are not Store packages.
 - Blockers that need the owner: none from this run. Still open per PRODUCT.md: the High Contrast box decision, Narrator, 200% scale and the Store-signed package.
 - Next action: the idea and top250 lanes logged BLOCKED entries at 10:13 and 12:11 because this PR was open; they can run again once it is merged. For this app, watch whether WWAHost ever leaves on its own in a later ARM64 run (not measured beyond 60 s).
-- Revert (2027-01-01, later): the owner's answer to the question on PR 175 in the top-250 build session was "Revert the wait". The bullet above, which says the owner chose to keep the wait, does not match that answer. This branch therefore reverts the code of 09cc098 on top of 6c3d5c8, and the result above stays as the evidence. If the owner meant to keep the wait, revert this revert.
+- Decision record (2027-01-01): the owner answered "Keep the wait" in this run's chat, and the branch keeps the wait. Commit c67cfbc, from another session, had reverted the wait and marked the PR ready, citing an owner answer "Revert the wait" given in the top-250 build session; the revert of that commit restores the wait. If the owner's decision changes, record it here and in the PR.
 
 ## 2027-01-01 10:13 (local) — skipped, top250-build lane — BLOCKED (owner decision on PR #175)
 - Overlap guard: `gh pr list --repo RunLumi/windows-foundry --state open` returned two open PRs. PR #175 (`idea-loop/2027-01-01-document-change-arm64-shell`, draft, label `idea-loop`) is the blocker: the build prompt's step 2 says to finish an open `top250-build` or `idea-loop` PR first and not start a unit, so this run stopped there. PR #176 (`idea-loop/2027-01-01-ofl-11-budget-import-protocol`) has no label, so that rule does not count it. The newest entry on origin/main (09:06) was DONE; none was IN PROGRESS. Fetched origin over HTTPS (origin/main b33b518) and worked in detached worktree `.claude/wt-20270101-1013`, branch `top250-build/2027-01-01-worklog`. The main checkout was not touched.

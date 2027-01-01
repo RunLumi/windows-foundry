@@ -387,6 +387,86 @@ function Hide-FoundryRunnerConsole {
   return $true
 }
 
+function Get-FoundryShellSurface {
+  <# The shell surface that holds the foreground, as a short name, or $null: the first-run sign-in page (window class
+     Shell_OOBEProxy), the runner's console (title wsl.exe), or the process WWAHost, SearchHost or StartMenuExperienceHost.
+     Read only; it sends no input. #>
+  $hwnd = [FoundryUi.Keys]::GetForegroundWindow()
+  $className = New-Object System.Text.StringBuilder 256
+  [void][FoundryUi.Keys]::GetClassName($hwnd, $className, 256)
+  if ($className.ToString() -eq 'Shell_OOBEProxy') { return 'first-run sign-in page' }
+  $title = New-Object System.Text.StringBuilder 512
+  [void][FoundryUi.Keys]::GetWindowText($hwnd, $title, 512)
+  if ($title.ToString() -eq (Join-Path $env:SystemRoot 'system32\wsl.exe')) { return 'runner console' }
+  $proc = Get-FoundryForegroundProcess
+  if ($proc -and $proc.ProcessName -in @('WWAHost', 'SearchHost', 'StartMenuExperienceHost')) { return $proc.ProcessName }
+  return $null
+}
+
+function Get-FoundryShellWaitStep {
+  <# One poll of Wait-FoundryShellSettled as a pure function, so Test-FoundryShellWaitSelfTest can drive it with made-up polls.
+     $Surface is the surface holding the foreground at this poll, or $null. $QuietSince is the time in seconds when the current
+     quiet run began, or $null. Returns QuietSince for the next poll, and Settled once a quiet run has lasted QuietSeconds. #>
+  param([AllowNull()]$QuietSince, [double]$Now, [AllowNull()][string]$Surface, [double]$QuietSeconds)
+  if ($Surface) { return [pscustomobject]@{ QuietSince = $null; Settled = $false } }
+  $since = if ($null -eq $QuietSince) { $Now } else { $QuietSince }
+  [pscustomobject]@{ QuietSince = $since; Settled = (($Now - $since) -ge $QuietSeconds) }
+}
+
+function Wait-FoundryShellSettled {
+  <# GitHub's windows-11-arm runner: a few minutes after sign-in the shell can hold the foreground (see Close-FoundryShellFlyout).
+     The Search flyout and the Start menu stay until something closes them. This waits, sending no key and stopping no process,
+     until no shell surface has held the foreground for QuietSeconds in a row, or TimeoutSeconds have passed. The recovery steps
+     of Assert-FoundryForeground still run after it when the shell is in front. Only on GitHub Actions; elsewhere it returns at
+     once. Returns Settled, WaitedSeconds and Surfaces (the surfaces seen, in order of first appearance). #>
+  param([int]$QuietSeconds = 5, [int]$TimeoutSeconds = 60)
+  if (-not $env:GITHUB_ACTIONS) { return [pscustomobject]@{ Settled = $true; WaitedSeconds = 0.0; Surfaces = @() } }
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  $quietSince = $null
+  $previous = $null
+  $seen = [Collections.Generic.List[string]]::new()
+  while ($true) {
+    $now = $clock.Elapsed.TotalSeconds
+    $surface = Get-FoundryShellSurface
+    if ($surface -and $surface -ne $previous) { Write-Host ('uitest shell wait: {0} holds the foreground at {1:N1} s' -f $surface, $now) }
+    if ($surface -and -not $seen.Contains($surface)) { $seen.Add($surface) }
+    $step = Get-FoundryShellWaitStep -QuietSince $quietSince -Now $now -Surface $surface -QuietSeconds $QuietSeconds
+    $quietSince = $step.QuietSince
+    $previous = $surface
+    if ($step.Settled -or $now -ge $TimeoutSeconds) { break }
+    Start-Sleep -Milliseconds 250
+  }
+  $waited = [math]::Round($clock.Elapsed.TotalSeconds, 1)
+  if ($step.Settled) { Write-Host "uitest shell wait: the shell has been quiet for $QuietSeconds s (waited $waited s)" }
+  else { Write-Host "uitest shell wait: the shell was not quiet for $QuietSeconds s within $waited s; recovery runs if it still holds the foreground" }
+  [pscustomobject]@{ Settled = [bool]$step.Settled; WaitedSeconds = $waited; Surfaces = $seen.ToArray() }
+}
+
+function Test-FoundryShellWaitSelfTest {
+  <# The shell wait's rule on made-up polls every 0.25 s, with no window read. It settles 5 s after a quiet start, 5 s after a
+     surface leaves, never while a surface stays, and a surface that flickers restarts the quiet run. Returns the problems:
+     an empty array when it passes. #>
+  $problems = [Collections.Generic.List[string]]::new()
+  function Get-SettleTime([scriptblock]$SurfaceAt) {
+    $quiet = $null
+    for ($t = 0.0; $t -le 60; $t += 0.25) {
+      $step = Get-FoundryShellWaitStep -QuietSince $quiet -Now $t -Surface (& $SurfaceAt $t) -QuietSeconds 5
+      $quiet = $step.QuietSince
+      if ($step.Settled) { return $t }
+    }
+    return $null
+  }
+  $quietStart = Get-SettleTime { param($t) $null }
+  if ($quietStart -ne 5) { $problems.Add("a quiet start settled at $quietStart s, not 5 s") }
+  $leaves = Get-SettleTime { param($t) if ($t -lt 3) { 'SearchHost' } }
+  if ($leaves -ne 8) { $problems.Add("a surface that leaves at 3 s settled at $leaves s, not 8 s") }
+  $stays = Get-SettleTime { param($t) 'StartMenuExperienceHost' }
+  if ($null -ne $stays) { $problems.Add("a surface that stays settled at $stays s") }
+  $flicker = Get-SettleTime { param($t) if ($t -lt 2 -or ($t -ge 2.25 -and $t -lt 2.5)) { 'WWAHost' } }
+  if ($flicker -ne 7.5) { $problems.Add("a surface that flickers until 2.5 s settled at $flicker s, not 7.5 s") }
+  return $problems.ToArray()
+}
+
 function Stop-FoundryForegroundBlocker {
   <# GitHub's windows-11-arm runner: after its sign-in page closed, a WWAHost process (the Web Account Manager host) kept the
      foreground with no top-level window to close (msix-package runs 52653466175 and 52654505667). Only on GitHub Actions, and
@@ -581,4 +661,4 @@ function Get-FoundryTextElements {
 Export-ModuleMember -Function Start-FoundryApp, Stop-FoundryApp, Find-FoundryElement, Set-FoundryValue, Get-FoundryValue,
   Invoke-FoundryButton, Wait-FoundryText, Get-FoundryAccessibilityIssues, Save-FoundryWindowImage, Set-FoundryAppTheme, Restore-FoundryAppTheme,
   Assert-FoundryForeground, Send-FoundryKey, Send-FoundryText, Get-FoundryFocus, Maximize-FoundryWindow, Close-FoundryApp, Wait-FoundryEnabled,
-  Get-FoundryElementBox, Get-FoundryWindowFrame, Test-FoundryBoxInside, Get-FoundryScrollAncestor, Get-FoundryTextElements, Restore-FoundryFocus, Invoke-FoundryFocusDrill
+  Get-FoundryElementBox, Get-FoundryWindowFrame, Test-FoundryBoxInside, Get-FoundryScrollAncestor, Get-FoundryTextElements, Restore-FoundryFocus, Invoke-FoundryFocusDrill, Wait-FoundryShellSettled, Test-FoundryShellWaitSelfTest
