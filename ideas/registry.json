@@ -57,7 +57,12 @@
       "price_hypothesis": "$29/month or $199 lifetime team license",
       "disposition": "new-candidate",
       "evidence_status": "unvalidated-hypothesis",
-      "related_work": [],
+      "related_work": [
+        "OFL-09 (shares the redaction operation, inside a broader PDF workbench for small offices; not the same job)",
+        "Adobe Acrobat Pro (external; US$19.99/mo on an annual plan billed monthly, with redaction a Pro feature per Adobe's plans page read 2027-01-01)",
+        "Mac Foundry: strategy/opportunities.json (id pdf-redaction), not read in this repository",
+        "MAU reasoning, sources and the overlap check: docs/products/briefs/20-local-pii-contract-redactor.md (2027-01-01 08:11 run)"
+      ],
       "next_test": "Test detection and irreversible removal on a labeled synthetic corpus, then observe professionals handling false positives and output review.",
       "stop_condition": "Stop if redactions cannot be independently verified or users require legal and compliance claims the app cannot support.",
       "risks": [
