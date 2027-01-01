@@ -1435,10 +1435,10 @@ Entry format:
 - Next run: unchanged, the lowest-rank open row in the ledger.
 
 ## 2027-01-01 09:06 (local) — improvement (release record, follow-up to 2026-12-31 20:11) — DONE (PR and merge state below)
-- Work: Marketplace Delivery Converter (`batch-converter`) 1.0.1 was submitted for certification on 2026-12-31 (UTC), submission `1152921505702907110`, with the owner's authorization. This follow-up did not submit it; PR #165 put it in the release tracker. `apps/batch-converter/PRODUCT.md`, its `evidence.json` and `docs/ROADMAP.md` still said it was not submitted, and now agree with the tracker. The SHA-256 values in the tracker equal those of the two `.msixupload` files that the 20:11 run checked (store run 52977240775).
-- Overlap guard: waited for PR #171, which appends to this file, to merge; no other PR was open.
+- Work: Marketplace Delivery Converter (`batch-converter`) 1.0.1 is live. It was submitted on 2026-12-31 (UTC), submission `1152921505702907110`, with the owner's authorization; this follow-up did not submit it (PR #165 recorded the submission). `apps/batch-converter/PRODUCT.md`, its `evidence.json` and `docs/ROADMAP.md` still said it was not submitted, and now say it is live. Evidence: the public display catalog for `9MV7RNPLFP0G`, market US, read on 2027-01-01, lists only the 1.0.1.0 x64 and ARM64 packages (last modified 2026-12-31 18:20 UTC); PR #174 records the same in the tracker. The SHA-256 values in the tracker equal those of the two `.msixupload` files that the 20:11 run checked (store run 52977240775).
+- Overlap guard: waited for PR #171, which appends to this file, to merge; no other PR was open then.
 - Verification: `python tools/foundry.py validate` (20 apps) and `tools/tests` (49 tests) pass. No app code changed.
 - PR: branch `idea-loop/2027-01-01-batch-converter-101-records`, label `idea-loop`. Merged by this run once every required check was green (merge commit). If this line is on main, the merge happened.
-- Store: nothing built, uploaded or submitted by this follow-up. Partner Center was not read (signed out), so the certification result is not checked.
+- Store: nothing built, uploaded or submitted by this follow-up. Partner Center was not read (signed out), so the certification report is not read.
 - Owner action needed: the Marketplace Delivery Converter 1.0.1 decision carried in earlier entries is closed; their other items stay open.
 - Next run: unchanged by this follow-up.
